@@ -72,6 +72,26 @@ void main() {
       expect([url, key], ['https://x.supabase.co', 'k']);
     });
 
+    test('trailing slashes are trimmed before initialize', () async {
+      final urls = <String>[];
+      for (final raw in [
+        'https://x.supabase.co/',
+        'https://x.supabase.co//',
+        'http://127.0.0.1:54321/',
+        'https://x.supabase.co',
+      ]) {
+        await initSupabaseSafely(raw, 'k', initialize: (u, k) async {
+          urls.add(u);
+        });
+      }
+      expect(urls, [
+        'https://x.supabase.co',
+        'https://x.supabase.co',
+        'http://127.0.0.1:54321',
+        'https://x.supabase.co',
+      ]);
+    });
+
     test('a failing initialize (malformed url) does not throw', () async {
       final ok = await initSupabaseSafely('not a url', 'k',
           initialize: (u, k) async => throw const FormatException('bad url'));

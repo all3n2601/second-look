@@ -65,6 +65,17 @@ class _ScanScreenState extends ConsumerState<ScanScreen>
   bool _identifying = false;
   Uint8List? _frozenFrame;
 
+  /// Bumped whenever a scan attempt starts or is abandoned, so a late result
+  /// from an abandoned attempt is dropped instead of pushing a stale /result.
+  int _attempt = 0;
+
+  /// The /result route of the current attempt is (or was just) on top. The
+  /// frozen frame and progress stay up under it; they are cleared when Scan
+  /// is the visible destination again, by any path (pop, `go('/scan')`, a tab
+  /// switch back). Never by awaiting the push: `go()` drops pushed routes
+  /// without completing their future.
+  bool _resultPushed = false;
+
   // The camera runs only while the app is in the foreground and this screen
   // is the visible destination (its tab is selected and no route is pushed on
   // top). The indexed stack keeps the screen mounted in every other case.
@@ -111,7 +122,27 @@ class _ScanScreenState extends ConsumerState<ScanScreen>
         matches.isNotEmpty && matches.last.matchedLocation == '/scan';
     if (visible == _visible) return;
     _visible = visible;
+    // Back on Scan after the result route was left (popped, replaced by
+    // go('/scan'), or the tab was re-selected): clear the old scan. An
+    // identify still in flight on a visible Scan is left alone.
+    if (visible && _resultPushed) _resetScan();
     _syncCamera();
+  }
+
+  /// Abandons the current attempt and clears the identifying overlay.
+  void _resetScan() {
+    _attempt++;
+    _resultPushed = false;
+    if (_identifying || _frozenFrame != null) {
+      setState(() {
+        _identifying = false;
+        _frozenFrame = null;
+      });
+    }
+    // Refresh the recent strip once the current frame is done.
+    scheduleMicrotask(() {
+      if (mounted) ref.invalidate(recentScansProvider);
+    });
   }
 
   @override
@@ -191,20 +222,21 @@ class _ScanScreenState extends ConsumerState<ScanScreen>
 
   Future<void> _onShutter() async {
     if (_identifying || _status != _CameraStatus.ready) return;
+    final attempt = ++_attempt;
     setState(() => _identifying = true);
 
     final Uint8List bytes;
     try {
       bytes = await _camera.capture();
     } catch (_) {
-      if (!mounted) return;
+      if (!mounted || attempt != _attempt) return;
       setState(() => _identifying = false);
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text("Couldn't take the photo. Try again.")),
       );
       return;
     }
-    if (!mounted) return;
+    if (!mounted || attempt != _attempt) return;
     setState(() => _frozenFrame = bytes);
 
     ScanOutcome outcome;
@@ -225,22 +257,26 @@ class _ScanScreenState extends ConsumerState<ScanScreen>
         outcome = const ScanOutcome.failed(ScanFailure.offline);
       }
     }
-    if (!mounted) return;
+    if (!mounted || attempt != _attempt) return;
+    if (!_visible) {
+      // The user left Scan (another tab, or a recent scan was opened) while
+      // this was in flight: drop the result rather than push /result from
+      // somewhere else, and leave a clean Scan screen behind.
+      _resetScan();
+      return;
+    }
 
     final result = outcome.result;
     final args = result != null
         ? ResultArgs(scan: result)
         : ResultArgs(failure: outcome.failure ?? ScanFailure.unrecognized);
     ref.invalidate(recentScansProvider);
-    // The frozen frame and progress stay up under the route transition; they
-    // are cleared only once the result route has been popped.
-    await context.push('/result', extra: args);
-    if (!mounted) return;
-    setState(() {
-      _identifying = false;
-      _frozenFrame = null;
-    });
-    ref.invalidate(recentScansProvider);
+    // The frozen frame and progress stay up under the route transition;
+    // _onRouteChanged clears them when Scan is visible again. The push future
+    // is deliberately not awaited: it never completes if the route is dropped
+    // by go('/scan').
+    _resultPushed = true;
+    unawaited(context.push('/result', extra: args));
   }
 
   @override

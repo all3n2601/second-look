@@ -162,6 +162,11 @@ class FakeListingStore implements ListingStore {
 
   bool failNearby = false;
   bool failInsert = false;
+
+  /// Rejects any insert that carries a photo URL (as the RLS photo_url check
+  /// would for an off-pattern URL); inserts without one succeed.
+  bool failInsertWithPhoto = false;
+  int insertAttempts = 0;
   bool failUpload = false;
   bool failClaim = false;
 
@@ -228,7 +233,11 @@ class FakeListingStore implements ListingStore {
     required double lng,
     String? photoUrl,
   }) async {
+    insertAttempts++;
     if (failInsert) throw StateError('offline');
+    if (failInsertWithPhoto && photoUrl != null) {
+      throw StateError('rls: photo_url');
+    }
     inserts.add((
       deviceId: deviceId,
       title: title,

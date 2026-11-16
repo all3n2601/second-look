@@ -11,6 +11,11 @@ typedef SupabaseInitializer = Future<void> Function(String url, String key);
 Future<void> _initialize(String url, String key) =>
     Supabase.initialize(url: url, publishableKey: key);
 
+/// Drops trailing slashes: the Supabase client does not trim them, so
+/// `getPublicUrl` would yield `...co//storage/...`, which the listing
+/// photo_url policy rejects.
+String trimTrailingSlashes(String url) => url.replaceFirst(RegExp(r'/+$'), '');
+
 /// Starts Supabase when [url] and [key] are both set. Returns whether it
 /// started. A failure (for example a malformed URL define) is swallowed so it
 /// can never block launch: the app then runs in its offline-capable mode, with
@@ -22,7 +27,7 @@ Future<bool> initSupabaseSafely(
 }) async {
   if (url.isEmpty || key.isEmpty) return false;
   try {
-    await initialize(url, key);
+    await initialize(trimTrailingSlashes(url), key);
     return true;
   } catch (_) {
     return false;

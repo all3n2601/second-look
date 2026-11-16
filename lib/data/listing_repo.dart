@@ -183,18 +183,29 @@ class ListingRepo {
         photoSkipped = true;
       }
     }
+    Future<String> insert(String? url) => store
+        .insert(
+          deviceId: deviceId,
+          title: cleanTitle,
+          categoryId: categoryId,
+          lat: roundCoordinate(lat),
+          lng: roundCoordinate(lng),
+          photoUrl: url,
+        )
+        .timeout(kListingTimeout);
     try {
-      final id = await store
-          .insert(
-            deviceId: deviceId,
-            title: cleanTitle,
-            categoryId: categoryId,
-            lat: roundCoordinate(lat),
-            lng: roundCoordinate(lng),
-            photoUrl: photoUrl,
-          )
-          .timeout(kListingTimeout);
-      return CreateOutcome(id: id, photoSkipped: photoSkipped);
+      return CreateOutcome(
+        id: await insert(photoUrl),
+        photoSkipped: photoSkipped,
+      );
+    } catch (_) {
+      // The photo may be what the backend rejected (for example a storage URL
+      // that fails the photo_url policy): list without it rather than lose
+      // the listing.
+      if (photoUrl == null) throw const ListingsUnavailable();
+    }
+    try {
+      return CreateOutcome(id: await insert(null), photoSkipped: true);
     } catch (_) {
       throw const ListingsUnavailable();
     }

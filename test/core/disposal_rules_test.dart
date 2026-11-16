@@ -74,6 +74,14 @@ void main() {
       }
     });
 
+    test('trash-bound rules have no drop-off search (no mixed signals)', () {
+      for (final r in book.all.where((r) => !r.divertsFromTrash)) {
+        expect(r.osmFilter, isEmpty,
+            reason: '${r.id} lists drop-offs, so a drop-off trip should count');
+      }
+      expect(book.byId('cooking_oil')!.divertsFromTrash, isTrue);
+    });
+
     test('hazardous and food rules always count as diversions', () {
       for (final r in book.all) {
         if (r.kind != ItemKind.object) {

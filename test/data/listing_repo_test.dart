@@ -232,6 +232,55 @@ void main() {
       expect(store.inserts.single.photoUrl, isNull);
     });
 
+    test('retries the insert once without the photo when it was rejected', () async {
+      final store = FakeListingStore()..failInsertWithPhoto = true;
+      final outcome = await _repo(store).create(
+        deviceId: 'dev-1',
+        title: 'Lamp',
+        categoryId: 'lamps',
+        lat: _lat,
+        lng: _lng,
+        photo: _jpeg(100, 100),
+      );
+
+      expect(store.uploads, hasLength(1));
+      expect(store.insertAttempts, 2);
+      expect(outcome.photoSkipped, isTrue);
+      expect(store.inserts, hasLength(1));
+      expect(store.inserts.single.photoUrl, isNull);
+    });
+
+    test('no retry when there was no photo: one failed insert is final', () async {
+      final store = FakeListingStore()..failInsert = true;
+      await expectLater(
+        _repo(store).create(
+          deviceId: 'dev-1',
+          title: 'Lamp',
+          categoryId: 'lamps',
+          lat: _lat,
+          lng: _lng,
+        ),
+        throwsA(isA<ListingsUnavailable>()),
+      );
+      expect(store.insertAttempts, 1);
+    });
+
+    test('a failing retry still surfaces ListingsUnavailable', () async {
+      final store = FakeListingStore()..failInsert = true;
+      await expectLater(
+        _repo(store).create(
+          deviceId: 'dev-1',
+          title: 'Lamp',
+          categoryId: 'lamps',
+          lat: _lat,
+          lng: _lng,
+          photo: _jpeg(100, 100),
+        ),
+        throwsA(isA<ListingsUnavailable>()),
+      );
+      expect(store.insertAttempts, 2);
+    });
+
     test('creates without a photo when the bytes are not an image', () async {
       final store = FakeListingStore();
       final outcome = await _repo(store).create(

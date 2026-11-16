@@ -766,11 +766,12 @@ void main() {
       ]);
     });
 
-    testWidgets('trash-bound rules that do have an osmFilter keep the places',
-        (tester) async {
+    testWidgets('cooking oil (guidance allows a drop-off) still counts: places '
+        'and Mark done', (tester) async {
       final h = _Harness(drops: [_drop('Oil depot', 300)]);
       await _pump(tester, h, 'cooking_oil');
-      expect(find.text('Got it'), findsOneWidget);
+      expect(find.text('Mark done'), findsOneWidget);
+      expect(find.text('Got it'), findsNothing);
       expect(find.text('Oil depot'), findsOneWidget);
     });
   });
