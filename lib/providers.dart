@@ -28,13 +28,15 @@ class AppConfig {
   const AppConfig({
     this.supabaseUrl = const String.fromEnvironment('SUPABASE_URL'),
     this.supabaseAnonKey = const String.fromEnvironment('SUPABASE_ANON_KEY'),
-    this.locationTimeout = const Duration(seconds: 6),
+    this.locationTimeout = const Duration(seconds: 30),
   });
 
   final String supabaseUrl;
   final String supabaseAnonKey;
 
-  /// Upper bound on waiting for [LocationGateway.current].
+  /// Backstop on waiting for [LocationGateway.current]. Generous because it
+  /// also spans the first-run permission dialog (the gateway itself bounds only
+  /// the position fix).
   final Duration locationTimeout;
 }
 
@@ -63,9 +65,7 @@ abstract class LocationGateway {
 }
 
 class GeolocatorLocationGateway implements LocationGateway {
-  const GeolocatorLocationGateway({
-    this.timeout = const Duration(seconds: 5),
-  });
+  const GeolocatorLocationGateway({this.timeout = const Duration(seconds: 5)});
 
   final Duration timeout;
 
@@ -75,6 +75,7 @@ class GeolocatorLocationGateway implements LocationGateway {
       if (!await Geolocator.isLocationServiceEnabled()) return null;
       var permission = await Geolocator.checkPermission();
       if (permission == LocationPermission.denied) {
+        // No timeout: the user may take a while to answer the dialog.
         permission = await Geolocator.requestPermission();
       }
       if (permission == LocationPermission.denied ||
@@ -98,7 +99,9 @@ final locationGatewayProvider = Provider<LocationGateway>(
   (ref) => const GeolocatorLocationGateway(),
 );
 
-final locationProvider = FutureProvider<UserLocation>((ref) async {
+/// Auto-disposed so each visit re-evaluates (e.g. after the user grants
+/// permission or turns location services on).
+final locationProvider = FutureProvider.autoDispose<UserLocation>((ref) async {
   const fallback = UserLocation(kFallbackLocation, isFallback: true);
   final gateway = ref.watch(locationGatewayProvider);
   final timeout = ref.watch(appConfigProvider).locationTimeout;
@@ -117,19 +120,28 @@ final ruleBookProvider = FutureProvider<RuleBook>(
   (ref) => RuleBook.load(rootBundle),
 );
 
-final scanCacheProvider = Provider<ScanCache>((ref) => SqfliteScanCache());
+final scanCacheProvider = Provider<ScanCache>((ref) {
+  final cache = SqfliteScanCache();
+  ref.onDispose(cache.close);
+  return cache;
+});
 
-/// [ScanApi] over the Supabase `identify` edge function. When the config is
-/// empty the endpoint is invalid and calls fail as offline/unrecognized, which
-/// the UI already handles.
+final httpClientProvider = Provider<http.Client>((ref) {
+  final client = http.Client();
+  ref.onDispose(client.close);
+  return client;
+});
+
+/// [ScanApi] over the Supabase `identify` edge function. With an empty config
+/// the endpoint is a relative Uri; the client throws on it and
+/// `ScanApi.identify` maps that to `ScanFailure.offline`, which the UI handles.
 final scanApiProvider = FutureProvider<ScanApi>((ref) async {
   final config = ref.watch(appConfigProvider);
   final rules = await ref.watch(ruleBookProvider.future);
-  final client = http.Client();
-  ref.onDispose(client.close);
+  final base = config.supabaseUrl.replaceFirst(RegExp(r'/+$'), '');
   return ScanApi(
-    client: client,
-    endpoint: Uri.parse('${config.supabaseUrl}/functions/v1/identify'),
+    client: ref.watch(httpClientProvider),
+    endpoint: Uri.parse('$base/functions/v1/identify'),
     anonKey: config.supabaseAnonKey,
     rules: rules,
     cache: ref.watch(scanCacheProvider),
@@ -138,10 +150,8 @@ final scanApiProvider = FutureProvider<ScanApi>((ref) async {
 
 final dropOffRepoProvider = FutureProvider<DropOffRepo>((ref) async {
   final rules = await ref.watch(ruleBookProvider.future);
-  final client = http.Client();
-  ref.onDispose(client.close);
   return DropOffRepo(
-    client: client,
+    client: ref.watch(httpClientProvider),
     rules: rules,
     loadAsset: rootBundle.loadString,
   );

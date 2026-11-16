@@ -209,6 +209,22 @@ void main() {
     expect((await api().identify(jpeg)).failure, ScanFailure.offline);
   });
 
+  test(
+    'unexpected error (ArgumentError) yields offline and does not throw',
+    () async {
+      when(
+        () => client.post(
+          any(),
+          headers: any(named: 'headers'),
+          body: any(named: 'body'),
+        ),
+      ).thenThrow(ArgumentError('No host specified in URI'));
+      final out = await api().identify(jpeg);
+      expect(out.result, isNull);
+      expect(out.failure, ScanFailure.offline);
+    },
+  );
+
   test('ClientException yields offline', () async {
     when(
       () => client.post(

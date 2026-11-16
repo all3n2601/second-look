@@ -113,6 +113,10 @@ class ScanApi {
       return const ScanOutcome.failed(ScanFailure.offline);
     } on http.ClientException {
       return const ScanOutcome.failed(ScanFailure.offline);
+    } catch (_) {
+      // Anything else (e.g. ArgumentError from a malformed endpoint) means the
+      // service could not be reached; identify must never throw.
+      return const ScanOutcome.failed(ScanFailure.offline);
     }
 
     if (response.statusCode != 200) return _unrecognized;
