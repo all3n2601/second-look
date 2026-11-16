@@ -1,0 +1,5 @@
+.superpowers/
+.env
+*.local.json
+.playwright-mcp/
+.DS_Store
