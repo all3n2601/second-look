@@ -1,0 +1,81 @@
+import 'dart:convert';
+
+import 'package:flutter/services.dart';
+
+import 'models.dart';
+
+/// One curated disposal category. The LLM only ever picks an [id]; all
+/// guidance text comes from `assets/disposal_rules.json`.
+class DisposalRule {
+  const DisposalRule({
+    required this.id,
+    required this.name,
+    required this.kind,
+    required this.hazard,
+    required this.guidance,
+    required this.osmFilter,
+    required this.reuseTip,
+    required this.kgPerItem,
+    required this.co2ePerItem,
+    required this.source,
+  });
+
+  final String id;
+  final String name;
+  final ItemKind kind;
+  final String hazard;
+  final String guidance;
+
+  /// Overpass tag filter for valid drop-offs, e.g.
+  /// `["amenity"="recycling"]["recycling:batteries"="yes"]`. Empty when no
+  /// drop-off search applies (for example items that may go in household
+  /// trash).
+  final String osmFilter;
+  final String? reuseTip;
+  final double kgPerItem;
+  final double co2ePerItem;
+
+  /// URL of the official page the guidance was taken from.
+  final String source;
+
+  factory DisposalRule.fromJson(Map<String, dynamic> json) => DisposalRule(
+        id: json['id'] as String,
+        name: json['name'] as String,
+        kind: ItemKind.parse(json['kind']),
+        hazard: json['hazard'] as String,
+        guidance: json['guidance'] as String,
+        osmFilter: (json['osmFilter'] as String?) ?? '',
+        reuseTip: json['reuseTip'] as String?,
+        kgPerItem: (json['kgPerItem'] as num).toDouble(),
+        co2ePerItem: (json['co2ePerItem'] as num).toDouble(),
+        source: json['source'] as String,
+      );
+}
+
+class RuleBook {
+  RuleBook._(this.method, List<DisposalRule> rules)
+      : _rules = List.unmodifiable(rules),
+        _byId = {for (final r in rules) r.id: r};
+
+  static const assetPath = 'assets/disposal_rules.json';
+
+  /// How the kg and CO2e per-item values were estimated.
+  final String method;
+  final List<DisposalRule> _rules;
+  final Map<String, DisposalRule> _byId;
+
+  static Future<RuleBook> load(AssetBundle bundle) async =>
+      RuleBook.fromJson(await bundle.loadString(assetPath));
+
+  factory RuleBook.fromJson(String json) {
+    final decoded = jsonDecode(json) as Map<String, dynamic>;
+    final rules = (decoded['rules'] as List)
+        .map((e) => DisposalRule.fromJson(e as Map<String, dynamic>))
+        .toList();
+    return RuleBook._((decoded['method'] as String?) ?? '', rules);
+  }
+
+  DisposalRule? byId(String id) => _byId[id];
+
+  List<DisposalRule> get all => _rules;
+}
