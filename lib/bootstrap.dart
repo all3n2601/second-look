@@ -1,0 +1,30 @@
+import 'package:flutter/services.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+/// The app is portrait-only (camera preview and layouts assume it). The
+/// platform manifests say the same; this covers the runtime side.
+Future<void> lockPortrait() =>
+    SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
+
+typedef SupabaseInitializer = Future<void> Function(String url, String key);
+
+Future<void> _initialize(String url, String key) =>
+    Supabase.initialize(url: url, publishableKey: key);
+
+/// Starts Supabase when [url] and [key] are both set. Returns whether it
+/// started. A failure (for example a malformed URL define) is swallowed so it
+/// can never block launch: the app then runs in its offline-capable mode, with
+/// scans, listings and the diversion mirror unavailable.
+Future<bool> initSupabaseSafely(
+  String url,
+  String key, {
+  SupabaseInitializer initialize = _initialize,
+}) async {
+  if (url.isEmpty || key.isEmpty) return false;
+  try {
+    await initialize(url, key);
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
