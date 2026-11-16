@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -9,6 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:second_look/app.dart';
+import 'package:second_look/core/disposal_rules.dart';
 import 'package:second_look/core/models.dart';
 import 'package:second_look/features/toss/toss_screen.dart';
 import 'package:second_look/data/diversion_repo.dart';
@@ -45,6 +48,7 @@ class _Harness {
     Completer<void>? gate,
     this.launchResult = true,
     this.launchThrows = false,
+    this.ruleSource,
   }) : repo = FakeDropOffRepo(drops, error: repoError, gate: gate);
 
   final FakeDropOffRepo repo;
@@ -53,9 +57,25 @@ class _Harness {
   final bool launchResult;
   final bool launchThrows;
 
+  /// When set, every rule's `source` is replaced with this string.
+  final String? ruleSource;
+
+  RuleBook _rules() {
+    final book = loadRuleBook();
+    final override = ruleSource;
+    if (override == null) return book;
+    final decoded = jsonDecode(
+      File('assets/disposal_rules.json').readAsStringSync(),
+    ) as Map<String, dynamic>;
+    for (final r in decoded['rules'] as List) {
+      (r as Map<String, dynamic>)['source'] = override;
+    }
+    return RuleBook.fromJson(jsonEncode(decoded));
+  }
+
   List<Override> get overrides => [
     diversionRepoProvider.overrideWithValue(InMemoryDiversionRepo()),
-    ruleBookProvider.overrideWith((ref) => loadRuleBook()),
+    ruleBookProvider.overrideWith((ref) => _rules()),
     dropOffRepoProvider.overrideWith((ref) => repo),
     locationProvider.overrideWith((ref) => location),
     tileProviderFactoryProvider.overrideWithValue(BlankTileProvider.new),
@@ -379,6 +399,19 @@ void main() {
       await tester.tap(find.text('Open city waste site'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
+      expect(find.text("Couldn't open that link"), findsOneWidget);
+    });
+
+    testWidgets('city site: unparseable source url shows the toast, no throw', (
+      tester,
+    ) async {
+      final h = _Harness(ruleSource: 'http://[bad');
+      await _pump(tester, h, 'paint_oil');
+      await tester.tap(find.text('Open city waste site'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(tester.takeException(), isNull);
+      expect(h.launched, isEmpty);
       expect(find.text("Couldn't open that link"), findsOneWidget);
     });
 

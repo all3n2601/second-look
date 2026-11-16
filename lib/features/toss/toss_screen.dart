@@ -397,11 +397,16 @@ class InfoBanner extends StatelessWidget {
   }
 }
 
-Future<void> openExternalLink(WidgetRef ref, BuildContext context, Uri uri) async {
+Future<void> openExternalLink(
+  WidgetRef ref,
+  BuildContext context,
+  Uri? uri,
+) async {
   final messenger = ScaffoldMessenger.of(context);
   var opened = false;
   try {
-    opened = await ref.read(urlLauncherProvider)(uri);
+    // A null Uri (unparseable source) counts as a launch failure.
+    if (uri != null) opened = await ref.read(urlLauncherProvider)(uri);
   } catch (_) {
     opened = false;
   }
@@ -470,7 +475,7 @@ class _EmptyCard extends ConsumerWidget {
           const SizedBox(height: 12),
           OutlinedButton(
             style: smallOutlinedButton,
-            onPressed: () => openExternalLink(ref, context, Uri.parse(rule.source)),
+            onPressed: () => openExternalLink(ref, context, Uri.tryParse(rule.source)),
             child: const Text('Open city waste site'),
           ),
         ],
