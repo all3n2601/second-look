@@ -5,6 +5,7 @@ Contains the schema, demo seed and the `identify` edge function. Nothing here ha
 Layout:
 
 - `migrations/0001_init.sql`: PostGIS, tables `listings` / `claims` / `diversions`, RLS, `claim_listing` RPC. Clients can insert `listings` (open, non-demo, valid coordinates, title up to 120 chars) and `diversions`; `claims` has no client access at all, so `claim_listing` is the only way to claim.
+- `migrations/0002_nearby.sql`: `nearby_listings(p_category, p_lat, p_lng, p_radius_m default 3000)` RPC (open listings of one category within the radius, nearest first, max 50, radius capped at 50 km; `security invoker` so RLS applies; uses PostGIS `ST_DWithin` on the same `geography` expression as `listings_geog_idx`), plus the public `listing-photos` storage bucket (2 MB, jpeg/png/webp) with an anon insert-only policy.
 - `seed.sql`: 25 DEMO listings near Northeastern (`is_demo = true`, `device_id = 'demo-seed'`).
 - `functions/identify/`: `validate.ts` (contract check, including kind/category consistency against the rules), `handler.ts` (testable core), `extract_json.ts` (model reply parsing), `index.ts` (Anthropic call and `Deno.serve`).
 - `functions/_shared/disposal_rules.json`: copy of `assets/disposal_rules.json`. Refresh with `tool/sync_rules.sh` whenever the rules change, before deploying.
@@ -24,7 +25,7 @@ deno test supabase/functions/identify/
 ```sh
 supabase login
 supabase link --project-ref <PROJECT_REF>
-supabase db push                       # applies migrations/0001_init.sql
+supabase db push                       # applies migrations/0001_init.sql and 0002_nearby.sql
 ```
 
 3. Seed the demo listings: open the dashboard SQL editor and run `supabase/seed.sql` (or `psql "<DB connection string>" -f supabase/seed.sql`).
@@ -74,3 +75,31 @@ If the key is missing or the model misbehaves, the function still returns 200 wi
 | `already_claimed` | this device already claimed it (no change) |
 | `unavailable` | listing already claimed by someone else |
 | `not_found` | no such listing |
+
+## `nearby_listings` RPC and listing photos
+
+`rpc('nearby_listings', params: {'p_category': <text>, 'p_lat': <float>, 'p_lng': <float>, 'p_radius_m': <float, optional>})` returns rows `id, title, photo_url, category_id, lat, lng, is_demo, distance_m` for open listings, nearest first. Claimed listings never appear (the `listings_select_open` policy plus the `status = 'open'` filter).
+
+Photos go to the public bucket `listing-photos` under `<device id>/<random uuid>.jpg`. Anon can insert only (no list, update or delete); reads are served from the public URL. The app downscales to 1024 px JPEG first, and creates the listing without a photo if the upload fails.
+
+### Verify live (after `supabase db push`)
+
+```sql
+-- as the SQL editor (or any role): 25 demo rows near Northeastern are seeded.
+select title, round(distance_m) from nearby_listings('<a category id from the seed>', 42.3398, -71.0892);
+-- claim one and confirm it drops out:
+select claim_listing('<listing uuid>', 'verify-device');   -- claimed
+select count(*) from nearby_listings('<same category>', 42.3398, -71.0892);  -- one fewer
+```
+
+Then in the app: Scan an item whose category has demo listings, open Give, claim a row (it disappears), and use "List yours" to add one (it appears after you return).
+
+### What was and was not tested locally
+
+Tested on a throwaway local Postgres 17 with roles `anon` / `authenticated`: 0001 (minus `create extension postgis` and the gist index) plus 0002 applied cleanly; as `anon`, `nearby_listings` returned only open listings of the category within the radius, nearest first, honoured a 500 m radius, returned nothing for out-of-range coordinates, clamped a huge radius, and dropped a listing right after `claim_listing` closed it; the bucket row had the intended limits; `anon` could insert into `storage.objects` for `listing-photos` and was rejected for another bucket and could not select.
+
+Not tested: **PostGIS is not installed locally**, so those runs used stand-in `geography`/`st_*` functions (spherical distance over a `point`) in place of the real ones. Real `ST_DWithin`/`ST_Distance` semantics, the gist index being used (check with `explain`), and `create extension postgis` placement (`public` vs `extensions` schema; the function's `search_path` includes both) are unverified. The `storage` schema was also a stand-in; the real Supabase Storage upload path (`uploadBinary`, public URL) is unverified.
+
+## Limitation: no pickup flow
+
+There is no contact or pickup flow. "Claim" only marks the listing as claimed (and records which device claimed it); the lister is not notified and no messages are exchanged. It demonstrates the give-and-claim loop, nothing more.

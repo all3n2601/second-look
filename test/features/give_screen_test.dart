@@ -1,0 +1,585 @@
+import 'dart:async';
+import 'dart:typed_data';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
+import 'package:latlong2/latlong.dart';
+import 'package:second_look/app.dart';
+import 'package:second_look/core/models.dart';
+import 'package:second_look/data/dropoff_repo.dart';
+import 'package:second_look/data/photo_picker.dart';
+import 'package:second_look/features/give/give_screen.dart';
+import 'package:second_look/features/give/list_item_screen.dart';
+import 'package:second_look/features/toss/toss_screen.dart'
+    show urlLauncherProvider;
+import 'package:second_look/providers.dart';
+import 'package:second_look/theme/app_theme.dart';
+
+import '../support/fakes.dart';
+import '../support/load_fonts.dart';
+
+const _home = UserLocation(LatLng(42.35, -71.07), isFallback: false);
+const _fallback = UserLocation(kFallbackLocation, isFallback: true);
+
+const _cableScan = ScanResult(
+  itemName: 'USB-C charger',
+  kind: ItemKind.object,
+  categoryId: 'ewaste_charger_cable',
+  confidence: 0.9,
+  condition: Condition.good,
+  daysLeft: null,
+  reusable: true,
+);
+
+const _cat = 'ewaste_charger_cable';
+const _friendly = "Can't reach the swap board right now. Try again.";
+
+Listing _l(
+  String id,
+  String title, {
+  double dLat = 0,
+  bool demo = false,
+  String category = _cat,
+}) => Listing(
+  id: id,
+  title: title,
+  categoryId: category,
+  lat: _home.point.latitude + dLat,
+  lng: _home.point.longitude,
+  isDemo: demo,
+);
+
+DropOff _pantry({
+  String name = 'Neighborhood pantry',
+  double meters = 640,
+  String? address = '215 Example St',
+}) => DropOff(
+  name: name,
+  lat: 42.351,
+  lng: -71.071,
+  address: address,
+  distanceMeters: meters,
+  source: 'OpenStreetMap',
+);
+
+Uint8List _jpeg() => Uint8List.fromList(img.encodeJpg(img.Image(width: 64, height: 48)));
+
+class _Harness {
+  _Harness({
+    List<Listing> listings = const [],
+    this.location = _home,
+    List<DropOff> pantries = const [],
+    Uint8List? photo,
+    bool pickerThrows = false,
+  }) : store = FakeListingStore(listings: listings),
+       pantryRepo = FakeDropOffRepo(pantries),
+       picker = FakePhotoPicker(photo, throws: pickerThrows);
+
+  final FakeListingStore store;
+  final FakeDropOffRepo pantryRepo;
+  final FakePhotoPicker picker;
+  final UserLocation location;
+  final List<Uri> launched = [];
+
+  List<Override> get overrides => [
+    ruleBookProvider.overrideWith((ref) => loadRuleBook()),
+    listingStoreProvider.overrideWithValue(store),
+    dropOffRepoProvider.overrideWith((ref) => pantryRepo),
+    locationProvider.overrideWith((ref) => location),
+    deviceIdProvider.overrideWith((ref) => 'dev-1'),
+    photoPickerProvider.overrideWithValue(picker),
+    urlLauncherProvider.overrideWithValue((uri) async {
+      launched.add(uri);
+      return true;
+    }),
+  ];
+
+  Widget giveApp(ScanResult scan, {Future<void> Function()? onDone}) =>
+      ProviderScope(
+        overrides: overrides,
+        child: MaterialApp(
+          theme: buildTheme(),
+          home: GiveScreen(scan: scan, onDone: onDone),
+        ),
+      );
+
+  Widget routedApp(ScanResult scan) => ProviderScope(
+    overrides: overrides,
+    child: MaterialApp.router(
+      theme: buildTheme(),
+      routerConfig: buildRouter(initialLocation: '/give', initialExtra: scan),
+    ),
+  );
+
+  Widget formApp(ScanResult scan) => ProviderScope(
+    overrides: overrides,
+    child: MaterialApp(
+      theme: buildTheme(),
+      home: ListItemScreen(scan: scan),
+    ),
+  );
+}
+
+Future<void> _show(
+  WidgetTester tester,
+  Widget app, {
+  double width = 390,
+  double height = 844,
+}) async {
+  tester.view.physicalSize = Size(width * 3, height * 3);
+  tester.view.devicePixelRatio = 3;
+  addTearDown(tester.view.reset);
+  await tester.pumpWidget(app);
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  setUpAll(loadAppFonts);
+
+  group('Give (object)', () {
+    testWidgets('shows similar-item count and the browse list', (tester) async {
+      final h = _Harness(
+        listings: [
+          _l('c', 'Phone charger bundle', dLat: 0.008),
+          _l('a', 'USB-C cable, 2 m', dLat: 0.002),
+          _l('b', 'Laptop charger, 65 W', dLat: 0.005),
+          _l('x', 'A desk lamp', category: 'bulb_led'),
+        ],
+      );
+      await _show(tester, h.giveApp(_cableScan));
+
+      expect(find.text('USB-C charger'), findsOneWidget);
+      expect(find.text('3 similar items listed nearby'), findsOneWidget);
+      expect(find.text('Claim'), findsNWidgets(3));
+      expect(find.text('A desk lamp'), findsNothing);
+      final ys = [
+        for (final n in [
+          'USB-C cable, 2 m',
+          'Laptop charger, 65 W',
+          'Phone charger bundle',
+        ])
+          tester.getTopLeft(find.text(n)).dy,
+      ];
+      expect(ys, orderedEquals([...ys]..sort()));
+      expect(find.text('List yours'), findsOneWidget);
+      expect(find.text('demo'), findsNothing);
+      // 0.002 deg of latitude is about 222 m.
+      expect(find.textContaining('0.1 mi'), findsOneWidget);
+    });
+
+    testWidgets('demo listings show the demo tag, real ones do not', (
+      tester,
+    ) async {
+      final h = _Harness(
+        listings: [
+          _l('a', 'Seeded cable', dLat: 0.001, demo: true),
+          _l('b', 'Real cable', dLat: 0.002),
+        ],
+      );
+      await _show(tester, h.giveApp(_cableScan));
+
+      expect(find.text('demo'), findsOneWidget);
+    });
+
+    testWidgets('singular wording and the empty state', (tester) async {
+      final one = _Harness(listings: [_l('a', 'Cable')]);
+      await _show(tester, one.giveApp(_cableScan));
+      expect(find.text('1 similar item listed nearby'), findsOneWidget);
+
+      final none = _Harness();
+      await _show(tester, none.giveApp(_cableScan));
+      expect(find.text('No similar items listed nearby yet'), findsOneWidget);
+      expect(find.text('Claim'), findsNothing);
+      expect(find.text('List yours'), findsOneWidget);
+    });
+
+    testWidgets('a failing store shows the empty state, not an error', (
+      tester,
+    ) async {
+      final h = _Harness(listings: [_l('a', 'Cable')]);
+      h.store.failNearby = true;
+      await _show(tester, h.giveApp(_cableScan));
+
+      expect(find.text('No similar items listed nearby yet'), findsOneWidget);
+    });
+
+    testWidgets('fallback location shows the near-Northeastern note', (
+      tester,
+    ) async {
+      final h = _Harness(location: _fallback);
+      await _show(tester, h.giveApp(_cableScan));
+
+      expect(
+        find.text('Showing listings near Northeastern. Location is off.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('claiming removes the row and says Claimed', (tester) async {
+      final h = _Harness(
+        listings: [_l('a', 'Cable A', dLat: 0.001), _l('b', 'Cable B')],
+      );
+      await _show(tester, h.giveApp(_cableScan));
+
+      await tester.tap(find.widgetWithText(FilledButton, 'Claim').first);
+      await tester.pumpAndSettle();
+
+      expect(h.store.claimCalls.single.id, 'b');
+      expect(h.store.claimCalls.single.deviceId, 'dev-1');
+      expect(find.text('Claimed'), findsOneWidget);
+      expect(find.text('Cable B'), findsNothing);
+      expect(find.text('Cable A'), findsOneWidget);
+      expect(find.text('1 similar item listed nearby'), findsOneWidget);
+      // Optimistic removal: no refetch was needed.
+      expect(h.store.nearbyCalls, 1);
+    });
+
+    testWidgets('a repeat claim says so and refetches', (tester) async {
+      final h = _Harness(listings: [_l('a', 'Cable A')]);
+      await _show(tester, h.giveApp(_cableScan));
+      // This device already claimed it elsewhere.
+      await h.store.claim('a', 'dev-1');
+      h.store.claimOverride = null;
+
+      await tester.tap(find.text('Claim'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('You already claimed this'), findsOneWidget);
+      expect(h.store.nearbyCalls, 2);
+      expect(find.text('Cable A'), findsNothing);
+    });
+
+    testWidgets('an unavailable claim says someone else got there first', (
+      tester,
+    ) async {
+      final h = _Harness(listings: [_l('a', 'Cable A'), _l('b', 'Cable B', dLat: 0.002)]);
+      h.store.claimOverride = ClaimResult.unavailable;
+      await _show(tester, h.giveApp(_cableScan));
+
+      await tester.tap(find.widgetWithText(FilledButton, 'Claim').first);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Someone else got there first'), findsOneWidget);
+      // Refetched: the closed listing is gone, the other remains.
+      expect(h.store.nearbyCalls, 2);
+      expect(find.text('Cable A'), findsNothing);
+      expect(find.text('Cable B'), findsOneWidget);
+    });
+
+    testWidgets('a claim that cannot reach the board keeps the row', (
+      tester,
+    ) async {
+      final h = _Harness(listings: [_l('a', 'Cable A')]);
+      h.store.failClaim = true;
+      await _show(tester, h.giveApp(_cableScan));
+
+      await tester.tap(find.text('Claim'));
+      await tester.pumpAndSettle();
+
+      expect(find.text(_friendly), findsOneWidget);
+      expect(find.text('Cable A'), findsOneWidget);
+    });
+
+    testWidgets('Claim is disabled while a claim is in flight', (tester) async {
+      final h = _Harness(listings: [_l('a', 'Cable A')]);
+      h.store.claimGate = Completer<void>();
+      await _show(tester, h.giveApp(_cableScan));
+
+      await tester.tap(find.text('Claim'));
+      await tester.pump();
+      // The button shows a spinner and cannot be tapped again.
+      expect(find.text('Claim'), findsNothing);
+      expect(
+        tester
+            .widget<FilledButton>(find.byType(FilledButton).first)
+            .onPressed,
+        isNull,
+      );
+      expect(h.store.claimCalls, hasLength(1));
+
+      h.store.claimGate!.complete();
+      await tester.pumpAndSettle();
+      expect(find.text('Claimed'), findsOneWidget);
+    });
+
+    testWidgets('long titles wrap without overflow at 320 wide', (
+      tester,
+    ) async {
+      final h = _Harness(
+        listings: [
+          _l(
+            'a',
+            'A very long listing title that should wrap onto a second line '
+            'and then be cut off safely',
+            demo: true,
+          ),
+        ],
+        location: _fallback,
+      );
+      await _show(tester, h.giveApp(_cableScan), width: 320, height: 640);
+
+      expect(tester.takeException(), isNull);
+      expect(find.text('Claim'), findsOneWidget);
+      final size = tester.getSize(find.widgetWithText(FilledButton, 'Claim'));
+      expect(size.height, greaterThanOrEqualTo(48));
+    });
+
+    testWidgets('List yours opens the form; listing returns to a fresh list', (
+      tester,
+    ) async {
+      final h = _Harness();
+      await _show(tester, h.routedApp(_cableScan));
+      expect(find.text('No similar items listed nearby yet'), findsOneWidget);
+
+      await tester.tap(find.text('List yours'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('List an item'), findsOneWidget);
+      expect(find.text('List item'), findsOneWidget);
+
+      await tester.tap(find.text('List item'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Listed'), findsOneWidget);
+      expect(find.text('List an item'), findsNothing);
+      // Back on Give with the new listing fetched.
+      expect(find.text('1 similar item listed nearby'), findsOneWidget);
+      expect(find.text('USB-C charger'), findsWidgets);
+    });
+  });
+
+  group('Give (food)', () {
+    testWidgets('shows the nearest pantry instead of listings', (
+      tester,
+    ) async {
+      final h = _Harness(
+        pantries: [_pantry()],
+        listings: [_l('a', 'Cable', category: 'food_scraps')],
+      );
+      await _show(tester, h.giveApp(bananaScan));
+
+      expect(h.pantryRepo.calls.single.key, kPantryKey);
+      expect(h.pantryRepo.calls.single.lat, _home.point.latitude);
+      expect(find.text('Bananas'), findsOneWidget);
+      expect(find.text('2 days left'), findsOneWidget);
+      expect(find.text('Neighborhood pantry'), findsOneWidget);
+      expect(find.text('0.4 mi · 215 Example St'), findsOneWidget);
+      expect(
+        find.text(
+          'Pantries usually take sealed, unexpired food. Check with them '
+          'before dropping off fresh produce.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Directions'), findsOneWidget);
+      expect(find.text('Claim'), findsNothing);
+      expect(find.text('List yours'), findsNothing);
+      expect(find.textContaining('similar item'), findsNothing);
+      expect(h.store.nearbyCalls, 0);
+    });
+
+    testWidgets('Directions opens the map at the pantry', (tester) async {
+      final h = _Harness(pantries: [_pantry()]);
+      await _show(tester, h.giveApp(bananaScan));
+
+      await tester.tap(find.text('Directions'));
+      await tester.pumpAndSettle();
+
+      expect(h.launched.single.toString(), contains('42.351,-71.071'));
+    });
+
+    testWidgets('no pantry found shows an honest empty state', (tester) async {
+      final h = _Harness();
+      await _show(tester, h.giveApp(bananaScan));
+
+      expect(find.text('No pantry found nearby'), findsOneWidget);
+      expect(find.text('Directions'), findsNothing);
+      // The note about what pantries accept still applies.
+      expect(find.textContaining('Pantries usually take'), findsOneWidget);
+    });
+
+    testWidgets('Mark done runs onDone and leaves', (tester) async {
+      var done = 0;
+      final h = _Harness(pantries: [_pantry()]);
+      await _show(
+        tester,
+        h.giveApp(bananaScan, onDone: () async => done++),
+      );
+
+      await tester.tap(find.text('Mark done'));
+      await tester.pumpAndSettle();
+
+      expect(done, 1);
+      expect(find.text('Marked done'), findsOneWidget);
+    });
+  });
+
+  group('List an item', () {
+    testWidgets('prefills the title and shows category and location', (
+      tester,
+    ) async {
+      final h = _Harness();
+      await _show(tester, h.formApp(_cableScan));
+
+      expect(
+        tester
+            .widget<TextField>(find.byType(TextField))
+            .controller!
+            .text,
+        'USB-C charger',
+      );
+      expect(find.text('Chargers, cords and cables'), findsOneWidget);
+      expect(find.text('Add a photo (optional)'), findsOneWidget);
+      expect(find.text('Your current location'), findsOneWidget);
+      expect(find.textContaining('near Northeastern'), findsNothing);
+    });
+
+    testWidgets('fallback location is labelled Northeastern campus', (
+      tester,
+    ) async {
+      final h = _Harness(location: _fallback);
+      await _show(tester, h.formApp(_cableScan));
+
+      expect(find.text('Northeastern campus'), findsOneWidget);
+      expect(
+        find.text('Location is off, so this uses the Northeastern campus.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('submit inserts the edited title with device and location', (
+      tester,
+    ) async {
+      final h = _Harness();
+      await _show(tester, h.formApp(_cableScan));
+
+      await tester.enterText(find.byType(TextField), 'Spare USB-C charger');
+      await tester.tap(find.text('List item'));
+      await tester.pumpAndSettle();
+
+      final row = h.store.inserts.single;
+      expect(row.title, 'Spare USB-C charger');
+      expect(row.deviceId, 'dev-1');
+      expect(row.categoryId, _cat);
+      expect(row.lat, _home.point.latitude);
+      expect(row.lng, _home.point.longitude);
+      expect(row.photoUrl, isNull);
+      expect(find.text('Listed'), findsOneWidget);
+    });
+
+    testWidgets('an empty title cannot be submitted', (tester) async {
+      final h = _Harness();
+      await _show(tester, h.formApp(_cableScan));
+
+      await tester.enterText(find.byType(TextField), '   ');
+      await tester.pump();
+      final button = tester.widget<FilledButton>(
+        find.widgetWithText(FilledButton, 'List item'),
+      );
+      expect(button.onPressed, isNull);
+    });
+
+    testWidgets('attaches a picked photo', (tester) async {
+      final h = _Harness(photo: _jpeg());
+      await _show(tester, h.formApp(_cableScan));
+
+      await tester.tap(find.text('Add a photo (optional)'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Choose from library'));
+      await tester.pumpAndSettle();
+      expect(h.picker.requested, [PhotoSource.gallery]);
+      expect(find.text('Add a photo (optional)'), findsNothing);
+
+      await tester.tap(find.text('List item'));
+      await tester.pumpAndSettle();
+
+      expect(h.store.uploads, hasLength(1));
+      expect(h.store.inserts.single.photoUrl, startsWith('https://photos.test'));
+      expect(find.text('Listed'), findsOneWidget);
+    });
+
+    testWidgets('lists without the photo when the upload fails', (
+      tester,
+    ) async {
+      final h = _Harness(photo: _jpeg());
+      h.store.failUpload = true;
+      await _show(tester, h.formApp(_cableScan));
+
+      await tester.tap(find.text('Add a photo (optional)'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Take a photo'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('List item'));
+      await tester.pumpAndSettle();
+
+      expect(h.store.inserts.single.photoUrl, isNull);
+      expect(find.text('Listed without the photo.'), findsOneWidget);
+    });
+
+    testWidgets('a picker failure is reported and does not block listing', (
+      tester,
+    ) async {
+      final h = _Harness(pickerThrows: true);
+      await _show(tester, h.formApp(_cableScan));
+
+      await tester.tap(find.text('Add a photo (optional)'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Take a photo'));
+      await tester.pumpAndSettle();
+
+      expect(find.text("Couldn't open the camera."), findsOneWidget);
+      expect(find.text('Add a photo (optional)'), findsOneWidget);
+      expect(
+        tester
+            .widget<FilledButton>(find.widgetWithText(FilledButton, 'List item'))
+            .onPressed,
+        isNotNull,
+      );
+    });
+
+    testWidgets('a store failure shows the friendly error and stays', (
+      tester,
+    ) async {
+      final h = _Harness();
+      h.store.failInsert = true;
+      await _show(tester, h.formApp(_cableScan));
+
+      await tester.tap(find.text('List item'));
+      await tester.pumpAndSettle();
+
+      expect(find.text(_friendly), findsOneWidget);
+      expect(find.text('List an item'), findsOneWidget);
+      // Can retry.
+      expect(
+        tester
+            .widget<FilledButton>(find.widgetWithText(FilledButton, 'List item'))
+            .onPressed,
+        isNotNull,
+      );
+    });
+
+    testWidgets('fits 320 wide with a long category name', (tester) async {
+      final h = _Harness(location: _fallback);
+      await _show(
+        tester,
+        h.formApp(
+          const ScanResult(
+            itemName: 'Phone',
+            kind: ItemKind.object,
+            categoryId: 'ewaste_small',
+            confidence: 0.9,
+            condition: Condition.good,
+            daysLeft: null,
+            reusable: true,
+          ),
+        ),
+        width: 320,
+        height: 640,
+      );
+      expect(tester.takeException(), isNull);
+    });
+  });
+}

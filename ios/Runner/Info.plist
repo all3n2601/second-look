@@ -4,6 +4,8 @@
 <dict>
 	<key>NSCameraUsageDescription</key>
 	<string>Second Look uses the camera to identify the item you want to scan.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Second Look lets you pick a photo of an item you want to give away.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Second Look uses your location to find nearby drop-off spots and swap listings.</string>
 	<key>CADisableMinimumFrameDurationOnPhone</key>

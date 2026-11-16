@@ -9,6 +9,8 @@ import 'package:mocktail/mocktail.dart';
 import 'package:second_look/core/disposal_rules.dart';
 import 'package:second_look/core/models.dart';
 import 'package:second_look/data/dropoff_repo.dart';
+import 'package:second_look/data/listing_repo.dart';
+import 'package:second_look/data/photo_picker.dart';
 import 'package:second_look/data/scan_api.dart';
 import 'package:second_look/features/scan/camera_gateway.dart';
 
@@ -123,3 +125,154 @@ class BlankTileProvider extends TileProvider {
 final Uint8List _blankPng = base64Decode(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
 );
+
+/// In-memory swap board that behaves like the real backend: only open
+/// listings are returned, within the radius, nearest first; a claim closes the
+/// listing; a repeat claim by one device is `alreadyClaimed`.
+class FakeListingStore implements ListingStore {
+  FakeListingStore({List<Listing> listings = const []}) {
+    for (final l in listings) {
+      _listings.add(l);
+      _open[l.id] = true;
+    }
+  }
+
+  final List<Listing> _listings = [];
+  final Map<String, bool> _open = {};
+  final Map<String, Set<String>> _claims = {};
+
+  bool failNearby = false;
+  bool failInsert = false;
+  bool failUpload = false;
+  bool failClaim = false;
+
+  /// Forces [claim]'s result (the listing is still closed, as if another
+  /// device had claimed it).
+  ClaimResult? claimOverride;
+
+  /// Holds [claim] open until completed.
+  Completer<void>? claimGate;
+
+  int nearbyCalls = 0;
+  final List<
+    ({
+      String deviceId,
+      String title,
+      String categoryId,
+      double lat,
+      double lng,
+      String? photoUrl,
+    })
+  >
+  inserts = [];
+  final List<({int bytes, String deviceId})> uploads = [];
+  final List<Uint8List> uploadedBytes = [];
+  final List<({String id, String deviceId})> claimCalls = [];
+
+  @override
+  Future<List<Listing>> nearby({
+    required String categoryId,
+    required double lat,
+    required double lng,
+    required double radiusMeters,
+  }) async {
+    nearbyCalls++;
+    if (failNearby) throw StateError('offline');
+    final out = <Listing>[];
+    for (final l in _listings) {
+      if (_open[l.id] != true || l.categoryId != categoryId) continue;
+      final d = haversineMeters(lat, lng, l.lat, l.lng);
+      if (d > radiusMeters) continue;
+      out.add(
+        Listing(
+          id: l.id,
+          title: l.title,
+          photoUrl: l.photoUrl,
+          categoryId: l.categoryId,
+          lat: l.lat,
+          lng: l.lng,
+          isDemo: l.isDemo,
+          distanceMeters: d,
+        ),
+      );
+    }
+    out.sort((a, b) => a.distanceMeters!.compareTo(b.distanceMeters!));
+    return out;
+  }
+
+  @override
+  Future<String> insert({
+    required String deviceId,
+    required String title,
+    required String categoryId,
+    required double lat,
+    required double lng,
+    String? photoUrl,
+  }) async {
+    if (failInsert) throw StateError('offline');
+    inserts.add((
+      deviceId: deviceId,
+      title: title,
+      categoryId: categoryId,
+      lat: lat,
+      lng: lng,
+      photoUrl: photoUrl,
+    ));
+    final id = 'new-${inserts.length}';
+    _listings.add(
+      Listing(
+        id: id,
+        title: title,
+        photoUrl: photoUrl,
+        categoryId: categoryId,
+        lat: lat,
+        lng: lng,
+        isDemo: false,
+      ),
+    );
+    _open[id] = true;
+    return id;
+  }
+
+  @override
+  Future<ClaimResult> claim(String listingId, String deviceId) async {
+    claimCalls.add((id: listingId, deviceId: deviceId));
+    await claimGate?.future;
+    if (failClaim) throw StateError('offline');
+    if (!_open.containsKey(listingId)) return ClaimResult.unavailable;
+    final mine = _claims.putIfAbsent(listingId, () => {});
+    if (mine.contains(deviceId)) return ClaimResult.alreadyClaimed;
+    if (claimOverride != null) {
+      _open[listingId] = false;
+      return claimOverride!;
+    }
+    if (_open[listingId] != true) return ClaimResult.unavailable;
+    mine.add(deviceId);
+    _open[listingId] = false;
+    return ClaimResult.claimed;
+  }
+
+  @override
+  Future<String> uploadPhoto(Uint8List bytes, String deviceId) async {
+    uploads.add((bytes: bytes.length, deviceId: deviceId));
+    uploadedBytes.add(bytes);
+    if (failUpload) throw StateError('storage down');
+    return 'https://photos.test/$deviceId/${uploads.length}.jpg';
+  }
+}
+
+/// Photo picker double: returns [result] (null simulates cancelling).
+class FakePhotoPicker implements PhotoPicker {
+  FakePhotoPicker(this.result, {this.throws = false});
+
+  final Uint8List? result;
+  final bool throws;
+  final List<PhotoSource> requested = [];
+
+  @override
+  Future<Uint8List?> pick({PhotoSource source = PhotoSource.camera}) async {
+    requested.add(source);
+    if (throws) throw StateError('no camera');
+    return result;
+  }
+}

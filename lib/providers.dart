@@ -10,6 +10,8 @@ import 'package:uuid/uuid.dart';
 
 import 'core/disposal_rules.dart';
 import 'data/dropoff_repo.dart';
+import 'data/listing_repo.dart';
+import 'data/photo_picker.dart';
 import 'data/scan_api.dart';
 import 'data/scan_cache.dart';
 
@@ -157,11 +159,21 @@ final dropOffRepoProvider = FutureProvider<DropOffRepo>((ref) async {
   );
 });
 
-// Placeholders: created in Task 10 / Task 12, which will retype these.
-final listingRepoProvider = Provider<Object>(
-  (ref) => throw UnimplementedError('Task 10'),
+/// Backend seam for the swap board. Fails soft when Supabase is not
+/// configured (see [SupabaseListingStore]).
+final listingStoreProvider = Provider<ListingStore>(
+  (ref) => SupabaseListingStore(),
 );
 
+final listingRepoProvider = Provider<ListingRepo>(
+  (ref) => ListingRepo(ref.watch(listingStoreProvider)),
+);
+
+final photoPickerProvider = Provider<PhotoPicker>(
+  (ref) => ImagePickerPhotoPicker(),
+);
+
+// Placeholder: created in Task 12, which will retype it.
 final diversionRepoProvider = Provider<Object>(
   (ref) => throw UnimplementedError('Task 12'),
 );

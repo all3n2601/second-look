@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import 'core/models.dart';
+import 'features/give/give_screen.dart';
+import 'features/give/list_item_screen.dart';
 import 'features/result/result_args.dart';
 import 'features/result/result_screen.dart';
 import 'features/scan/scan_screen.dart';
@@ -61,12 +63,18 @@ GoRouter buildRouter({String initialLocation = '/scan', Object? initialExtra}) {
       GoRoute(
         path: '/give',
         parentNavigatorKey: rootNavigatorKey,
-        builder: (context, state) => _PlaceholderPage(
-          title: 'Give',
-          detail: state.extra is ScanResult
-              ? (state.extra as ScanResult).itemName
-              : '',
-        ),
+        builder: (context, state) => state.extra is ScanResult
+            ? GiveScreen(scan: state.extra as ScanResult)
+            : const _PlaceholderPage(title: 'Give'),
+        routes: [
+          GoRoute(
+            path: 'list',
+            parentNavigatorKey: rootNavigatorKey,
+            builder: (context, state) => state.extra is ScanResult
+                ? ListItemScreen(scan: state.extra as ScanResult)
+                : const _PlaceholderPage(title: 'List an item'),
+          ),
+        ],
       ),
       GoRoute(
         path: '/use',

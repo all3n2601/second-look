@@ -93,7 +93,7 @@ class TossScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final rules = ref.watch(ruleBookProvider);
     return rules.when(
-      loading: () => const _Frame(
+      loading: () => const ScreenFrame(
         title: '',
         child: Center(child: CircularProgressIndicator()),
       ),
@@ -101,9 +101,9 @@ class TossScreen extends ConsumerWidget {
       data: (book) {
         final rule = book.byId(ruleId);
         if (rule == null) return const _UnknownRule();
-        return _Frame(
+        return ScreenFrame(
           title: rule.name,
-          footer: _MarkDoneButton(onDone: onDone),
+          footer: MarkDoneButton(onDone: onDone),
           child: _TossBody(rule: rule),
         );
       },
@@ -126,8 +126,8 @@ void leaveToss(BuildContext context) {
 }
 
 /// Scaffold with the shared back bar, optional sticky [footer].
-class _Frame extends StatelessWidget {
-  const _Frame({required this.title, required this.child, this.footer});
+class ScreenFrame extends StatelessWidget {
+  const ScreenFrame({super.key, required this.title, required this.child, this.footer});
 
   final String title;
   final Widget child;
@@ -189,7 +189,7 @@ class _UnknownRule extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return _Frame(
+    return ScreenFrame(
       title: '',
       child: Center(
         child: Padding(
@@ -205,16 +205,16 @@ class _UnknownRule extends StatelessWidget {
   }
 }
 
-class _MarkDoneButton extends StatefulWidget {
-  const _MarkDoneButton({required this.onDone});
+class MarkDoneButton extends StatefulWidget {
+  const MarkDoneButton({super.key, required this.onDone});
 
   final Future<void> Function()? onDone;
 
   @override
-  State<_MarkDoneButton> createState() => _MarkDoneButtonState();
+  State<MarkDoneButton> createState() => _MarkDoneButtonState();
 }
 
-class _MarkDoneButtonState extends State<_MarkDoneButton> {
+class _MarkDoneButtonState extends State<MarkDoneButton> {
   bool _busy = false;
 
   Future<void> _press() async {
@@ -277,11 +277,11 @@ class _TossBody extends ConsumerWidget {
         Text(rule.guidance, style: theme.textTheme.bodyMedium),
         const SizedBox(height: 12),
         ...places.when(
-          loading: () => const [_LoadingRow()],
+          loading: () => const [LoadingRow()],
           error: (_, _) => [_EmptyBlock(rule: rule)],
           data: (data) => [
             if (data.location.isFallback) ...[
-              const _Banner(
+              const InfoBanner(
                 text: 'Showing places near Northeastern. Location is off.',
               ),
               const SizedBox(height: 10),
@@ -298,7 +298,7 @@ class _TossBody extends ConsumerWidget {
               ),
               const SizedBox(height: 10),
               if (rule.nearbyCaveat != null) ...[
-                _Banner(
+                InfoBanner(
                   key: const ValueKey('toss-caveat'),
                   text: rule.nearbyCaveat!,
                 ),
@@ -334,8 +334,10 @@ class _HazardChip extends StatelessWidget {
   }
 }
 
-class _LoadingRow extends StatelessWidget {
-  const _LoadingRow();
+class LoadingRow extends StatelessWidget {
+  const LoadingRow({super.key, this.label = 'Finding places near you'});
+
+  final String label;
 
   @override
   Widget build(BuildContext context) {
@@ -351,7 +353,7 @@ class _LoadingRow extends StatelessWidget {
           ),
           const SizedBox(width: 12),
           Text(
-            'Finding places near you',
+            label,
             style: Theme.of(context).textTheme.bodySmall,
           ),
         ],
@@ -360,8 +362,8 @@ class _LoadingRow extends StatelessWidget {
   }
 }
 
-class _Banner extends StatelessWidget {
-  const _Banner({super.key, required this.text});
+class InfoBanner extends StatelessWidget {
+  const InfoBanner({super.key, required this.text});
 
   final String text;
 
@@ -391,7 +393,7 @@ class _Banner extends StatelessWidget {
   }
 }
 
-Future<void> _launch(WidgetRef ref, BuildContext context, Uri uri) async {
+Future<void> openExternalLink(WidgetRef ref, BuildContext context, Uri uri) async {
   final messenger = ScaffoldMessenger.of(context);
   var opened = false;
   try {
@@ -420,7 +422,7 @@ class _EmptyBlock extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (rule.nearbyCaveat != null) ...[
-          _Banner(
+          InfoBanner(
             key: const ValueKey('toss-caveat'),
             text: rule.nearbyCaveat!,
           ),
@@ -463,8 +465,8 @@ class _EmptyCard extends ConsumerWidget {
           ),
           const SizedBox(height: 12),
           OutlinedButton(
-            style: _smallButton,
-            onPressed: () => _launch(ref, context, Uri.parse(rule.source)),
+            style: smallOutlinedButton,
+            onPressed: () => openExternalLink(ref, context, Uri.parse(rule.source)),
             child: const Text('Open city waste site'),
           ),
         ],
@@ -473,7 +475,7 @@ class _EmptyCard extends ConsumerWidget {
   }
 }
 
-final ButtonStyle _smallButton = OutlinedButton.styleFrom(
+final ButtonStyle smallOutlinedButton = OutlinedButton.styleFrom(
   foregroundColor: Tokens.ink,
   side: const BorderSide(color: Tokens.ink, width: 2),
   minimumSize: const Size(64, 48),
@@ -500,7 +502,7 @@ class _DropOffRow extends ConsumerWidget {
   }
 
   VoidCallback _open(WidgetRef ref, BuildContext context) => () =>
-      _launch(ref, context, directionsUri(dropOff.lat, dropOff.lng));
+      openExternalLink(ref, context, directionsUri(dropOff.lat, dropOff.lng));
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -551,7 +553,7 @@ class _DropOffRow extends ConsumerWidget {
             excludeSemantics: true,
             onTap: _open(ref, context),
             child: OutlinedButton(
-              style: _smallButton,
+              style: smallOutlinedButton,
               onPressed: _open(ref, context),
               child: const Text('Directions'),
             ),

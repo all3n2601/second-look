@@ -107,3 +107,43 @@ class DropOff {
   /// taken from.
   final String source;
 }
+
+/// An open swap-board listing. [distanceMeters] is set when it came from a
+/// nearby search.
+class Listing {
+  const Listing({
+    required this.id,
+    required this.title,
+    this.photoUrl,
+    required this.categoryId,
+    required this.lat,
+    required this.lng,
+    required this.isDemo,
+    this.distanceMeters,
+  });
+
+  final String id;
+  final String title;
+  final String? photoUrl;
+  final String categoryId;
+  final double lat;
+  final double lng;
+  final bool isDemo;
+  final double? distanceMeters;
+
+  /// Parses a row of the `nearby_listings` RPC (`distance_m` in meters).
+  factory Listing.fromJson(Map<String, dynamic> json) => Listing(
+    id: json['id'] as String,
+    title: json['title'] as String,
+    photoUrl: json['photo_url'] as String?,
+    categoryId: json['category_id'] as String,
+    lat: (json['lat'] as num).toDouble(),
+    lng: (json['lng'] as num).toDouble(),
+    isDemo: (json['is_demo'] as bool?) ?? false,
+    distanceMeters: (json['distance_m'] as num?)?.toDouble(),
+  );
+}
+
+/// Outcome of claiming a listing. The RPC's `unavailable` and `not_found`
+/// both map to [unavailable].
+enum ClaimResult { claimed, alreadyClaimed, unavailable }

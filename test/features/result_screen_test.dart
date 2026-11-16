@@ -5,6 +5,7 @@ import 'package:second_look/app.dart';
 import 'package:second_look/core/disposal_rules.dart';
 import 'package:second_look/core/models.dart';
 import 'package:second_look/data/scan_api.dart';
+import 'package:second_look/features/give/give_screen.dart';
 import 'package:second_look/features/result/result_args.dart';
 import 'package:second_look/features/toss/toss_screen.dart';
 import 'package:second_look/providers.dart';
@@ -119,7 +120,10 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('result-row-1')));
     await tester.pumpAndSettle();
-    expect(find.text('Give screen: Bananas'), findsOneWidget);
+    // The food Give view, built from the scan (no pantry from the fake repo).
+    expect(find.byType(GiveScreen), findsOneWidget);
+    expect(find.text('Bananas'), findsOneWidget);
+    expect(find.text('No pantry found nearby'), findsOneWidget);
   });
 
   testWidgets('tapping the USE block navigates to /use with the scan',
