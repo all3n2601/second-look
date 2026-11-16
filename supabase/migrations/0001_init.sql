@@ -27,8 +27,8 @@ create table public.diversions (
   device_id   text not null,
   tier        text not null,
   category_id text not null,
-  kg          double precision not null,
-  co2e_kg     double precision not null,
+  kg          double precision not null check (kg >= 0),
+  co2e_kg     double precision not null check (co2e_kg >= 0),
   created_at  timestamptz not null default now()
 );
 
@@ -46,13 +46,22 @@ alter table public.diversions enable row level security;
 create policy listings_select_open on public.listings
   for select to anon, authenticated using (status = 'open');
 create policy listings_insert on public.listings
-  for insert to anon, authenticated with check (true);
-create policy claims_insert on public.claims
-  for insert to anon, authenticated with check (true);
+  for insert to anon, authenticated
+  with check (
+    status = 'open'
+    and is_demo = false
+    and lat between -90 and 90
+    and lng between -180 and 180
+    and length(title) <= 120
+  );
 create policy diversions_insert on public.diversions
   for insert to anon, authenticated with check (true);
 -- No update/delete policies: clients cannot change or remove rows directly.
--- Claiming goes through claim_listing(), which runs as the table owner.
+-- claims has NO client policies at all: claim_listing() (security definer, runs
+-- as the table owner) is the only way to create a claim, so claims can never
+-- disagree with listings.status and a direct insert cannot be used to probe
+-- the unique constraint.
+revoke insert, update, delete on public.claims from anon, authenticated;
 
 -- claim_listing(listing_id, device_id) -> text
 -- Inserts the claim and flips listings.status to 'claimed' in one transaction.

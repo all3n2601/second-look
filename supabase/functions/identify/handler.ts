@@ -18,7 +18,8 @@ export const SAFE_UNKNOWN: ScanContract = {
 
 export interface IdentifyDeps {
   callModel: (imageBase64: string, mime: string, categoryIds: string[]) => Promise<unknown>;
-  knownIds: Set<string>;
+  /** Valid category ids; pass a Map of id -> rule kind to also enforce kind consistency. */
+  knownIds: ReadonlySet<string> | ReadonlyMap<string, string>;
 }
 
 function json(body: unknown, status = 200): Response {
@@ -80,8 +81,10 @@ export async function handleIdentify(req: Request, deps: IdentifyDeps): Promise<
 
   // From here on, nothing the model does may produce a non-200.
   try {
-    const raw = await deps.callModel(image_base64, mime, [...deps.knownIds]);
+    const ids = deps.knownIds instanceof Map ? [...deps.knownIds.keys()] : [...(deps.knownIds as ReadonlySet<string>)];
+    const raw = await deps.callModel(image_base64, mime, ids);
     const scan = validateScan(raw, deps.knownIds);
+    if (scan === null) console.warn("identify: model output failed validation");
     return json(scan ?? SAFE_UNKNOWN);
   } catch (e) {
     console.error("identify: model call failed", e instanceof Error ? e.message : e);

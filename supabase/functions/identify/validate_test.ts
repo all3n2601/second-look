@@ -53,3 +53,34 @@ Deno.test("accepts category_id 'unknown' with kind 'unknown'", () => {
   const unk: Record<string, unknown> = { ...valid, item_name: "", kind: "unknown", category_id: "unknown", confidence: 0.2, condition: "n/a" };
   assertEquals(validateScan(unk, known) as unknown, unk);
 });
+
+Deno.test("rejects non-integer days_left", () => {
+  assertEquals(validateScan({ ...valid, kind: "food", days_left: 2.5 }, known), null);
+  assertEquals(validateScan({ ...valid, days_left: 0 }, known)?.days_left, 0);
+});
+
+const kinds = new Map([
+  ["battery_alkaline", "object"],
+  ["battery_lithium", "hazardous"],
+  ["food_packaged", "food"],
+]);
+
+Deno.test("with an id->kind map, kind must equal the rule's kind", () => {
+  assertEquals(validateScan(valid, kinds) as unknown, valid);
+  // hazardous kind + food category, and food kind + hazardous category
+  assertEquals(validateScan({ ...valid, kind: "hazardous", category_id: "food_packaged" }, kinds), null);
+  assertEquals(validateScan({ ...valid, kind: "food", category_id: "battery_lithium" }, kinds), null);
+  // kind "unknown" with a real category is a mismatch too
+  assertEquals(validateScan({ ...valid, kind: "unknown" }, kinds), null);
+});
+
+Deno.test("category 'unknown' requires kind 'unknown'", () => {
+  assertEquals(validateScan({ ...valid, kind: "food", category_id: "unknown" }, known), null);
+  assertEquals(validateScan({ ...valid, kind: "hazardous", category_id: "unknown" }, kinds), null);
+});
+
+Deno.test("item_name is trimmed and capped at 80 characters", () => {
+  const long = "x".repeat(200);
+  assertEquals(validateScan({ ...valid, item_name: `  ${long}  ` }, known)?.item_name, "x".repeat(80));
+  assertEquals(validateScan({ ...valid, item_name: "  AA batteries  " }, known)?.item_name, "AA batteries");
+});

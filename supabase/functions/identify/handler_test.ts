@@ -85,6 +85,26 @@ Deno.test("unknown category id from model -> safe unknown 200", async () => {
   assertEquals(await res.json(), SAFE_UNKNOWN);
 });
 
+Deno.test("405 for non-POST", async () => {
+  let called = false;
+  const callModel = () => { called = true; return Promise.resolve(good); };
+  for (const method of ["GET", "PUT", "DELETE"]) {
+    const res = await handleIdentify(new Request("http://localhost/identify", { method }), { callModel, knownIds });
+    assertEquals(res.status, 405, method);
+  }
+  assertEquals(called, false);
+});
+
+Deno.test("kind/category mismatch with an id->kind map -> safe unknown 200", async () => {
+  const kinds = new Map([["battery_alkaline", "object"], ["food_packaged", "food"]]);
+  const callModel = () => Promise.resolve({ ...good, kind: "hazardous", category_id: "food_packaged" });
+  const res = await handleIdentify(req(okBody), { callModel, knownIds: kinds });
+  assertEquals(res.status, 200);
+  assertEquals(await res.json(), SAFE_UNKNOWN);
+  const ok = await handleIdentify(req(okBody), { callModel: () => Promise.resolve(good), knownIds: kinds });
+  assertEquals(await ok.json(), good);
+});
+
 Deno.test("safe unknown matches the documented shape", () => {
   assertEquals(SAFE_UNKNOWN, {
     item_name: "", kind: "unknown", category_id: "unknown", confidence: 0,

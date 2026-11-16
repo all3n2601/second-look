@@ -4,9 +4,9 @@ Contains the schema, demo seed and the `identify` edge function. Nothing here ha
 
 Layout:
 
-- `migrations/0001_init.sql`: PostGIS, tables `listings` / `claims` / `diversions`, RLS, `claim_listing` RPC.
+- `migrations/0001_init.sql`: PostGIS, tables `listings` / `claims` / `diversions`, RLS, `claim_listing` RPC. Clients can insert `listings` (open, non-demo, valid coordinates, title up to 120 chars) and `diversions`; `claims` has no client access at all, so `claim_listing` is the only way to claim.
 - `seed.sql`: 25 DEMO listings near Northeastern (`is_demo = true`, `device_id = 'demo-seed'`).
-- `functions/identify/`: `validate.ts` (contract check), `handler.ts` (testable core), `index.ts` (Anthropic call and `Deno.serve`).
+- `functions/identify/`: `validate.ts` (contract check, including kind/category consistency against the rules), `handler.ts` (testable core), `extract_json.ts` (model reply parsing), `index.ts` (Anthropic call and `Deno.serve`).
 - `functions/_shared/disposal_rules.json`: copy of `assets/disposal_rules.json`. Refresh with `tool/sync_rules.sh` whenever the rules change, before deploying.
 
 ## Tests (no network, no keys)
