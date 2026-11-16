@@ -130,7 +130,17 @@ class ScanApi {
       return const ScanOutcome.failed(ScanFailure.offline);
     }
 
-    if (response.statusCode != 200) return _unrecognized;
+    if (response.statusCode != 200) {
+      // The scanner itself is unavailable (auth rejected, rate limited, or a
+      // server error), which is not the same as "we can't tell what that is".
+      // 400/413 and other client errors mean the photo was the problem.
+      final status = response.statusCode;
+      final unavailable =
+          status == 401 || status == 403 || status == 429 || status >= 500;
+      return unavailable
+          ? const ScanOutcome.failed(ScanFailure.offline)
+          : _unrecognized;
+    }
 
     final ScanResult result;
     try {

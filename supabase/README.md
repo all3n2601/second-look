@@ -40,7 +40,16 @@ supabase functions deploy identify
 supabase functions deploy recipes
 ```
 
-The function is invoked with the project's anon key as a bearer token. Put `SUPABASE_URL` and the anon key in the app's config.
+The functions are invoked with the project's anon key as a bearer token. Put `SUPABASE_URL` and the anon key in the app's config.
+
+**Pick one key option before you deploy (this decides whether scans work at all).** Edge Functions deploy with `verify_jwt = true` by default, which only accepts a key that is a JWT. A Supabase project created recently may show only the new `sb_publishable_...` keys, and those are not JWTs, so the gateway answers every call with `401` and every scan ends in the Result screen's "Can't reach the scanner right now" banner. Either:
+
+- **Use the legacy anon JWT key.** In the dashboard open Project Settings, API Keys, "Legacy anon, service_role API keys" and copy the `anon` key (it starts with `eyJ`). Use it as `SUPABASE_ANON_KEY` in the app and in the curl checks. Never use the `service_role` key. Or
+- **Deploy both functions without JWT verification**, as a conscious choice: `supabase functions deploy identify --no-verify-jwt` and `supabase functions deploy recipes --no-verify-jwt`. The client key is public by design, so the gateway check adds little here; the real protection is the input caps in the functions and the spend limit on the Anthropic key (next step). Anyone who finds the function URL can call it either way.
+
+This repo deliberately does not commit `supabase/config.toml` and does not weaken JWT verification itself; the choice is yours.
+
+**Before the repo or the app is public: set a monthly spend limit on the Anthropic API key** in the Anthropic console (Settings, Limits). `identify` and `recipes` have no per-user rate limit, so anyone holding the public client key can spend your Anthropic credit; the spend limit is the only cap.
 
 ## Verify live
 
@@ -54,6 +63,8 @@ curl -sS -X POST "https://<PROJECT_REF>.supabase.co/functions/v1/identify" \
 ```
 
 Expected: HTTP 200 with JSON containing `"category_id":"battery_alkaline"` and `"confidence"` of 0.6 or higher.
+
+If you instead get **HTTP 401** with a body like `{"code":401,"message":"Invalid JWT"}`, the key you passed is not a JWT (typically an `sb_publishable_...` key) and the function was deployed with JWT verification on: switch to the legacy anon key or redeploy with `--no-verify-jwt` (see "One-time setup"). The app maps 401, 403, 429 and 5xx to the "Can't reach the scanner right now" banner, so a 401 shows up there, not as "We couldn't tell what that is".
 
 Oversized body (2 MB):
 

@@ -171,10 +171,20 @@ void main() {
     expect((await api().identify(jpeg)).failure, ScanFailure.unrecognized);
   });
 
-  for (final status in [400, 413, 500]) {
+  // Bad request or oversize image: the picture itself is the problem.
+  for (final status in [400, 404, 413, 422]) {
     test('HTTP $status yields unrecognized', () async {
       stubResponse(body(), status: status);
       expect((await api().identify(jpeg)).failure, ScanFailure.unrecognized);
+    });
+  }
+
+  // Auth rejected (for example a publishable key against verify_jwt), rate
+  // limited or a server error: the scanner is unavailable, not the photo.
+  for (final status in [401, 403, 429, 500, 502, 503]) {
+    test('HTTP $status yields offline (backend unavailable)', () async {
+      stubResponse(body(), status: status);
+      expect((await api().identify(jpeg)).failure, ScanFailure.offline);
     });
   }
 

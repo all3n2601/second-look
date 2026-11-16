@@ -103,7 +103,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byKey(const ValueKey('result-no-scan')), findsOneWidget);
-    expect(find.textContaining('offline'), findsWidgets);
+    expect(find.textContaining("Can't reach the scanner"), findsWidgets);
   });
 
   testWidgets('recent strip shows cached scans and tapping reopens the result',
@@ -208,7 +208,7 @@ void main() {
 
     expect(posts, 1);
     expect(find.byKey(const ValueKey('result-no-scan')), findsOneWidget);
-    expect(find.textContaining("You're offline"), findsOneWidget);
+    expect(find.textContaining("Can't reach the scanner"), findsOneWidget);
     expect(find.byType(CategoryPicker), findsOneWidget);
 
     // The real rule list has "Lithium and rechargeable batteries (...)".
@@ -275,7 +275,7 @@ void main() {
 
     expect(find.byKey(const ValueKey('result-no-scan')), findsOneWidget);
     expect(find.textContaining("couldn't tell what that is"), findsOneWidget);
-    expect(find.textContaining('offline'), findsNothing);
+    expect(find.textContaining("Can't reach the scanner"), findsNothing);
   });
 
   group('camera is released when Scan is not the visible destination', () {

@@ -192,7 +192,7 @@ void main() {
 
     expect(find.byKey(const ValueKey('result-no-scan')), findsOneWidget);
     expect(find.byKey(const ValueKey('result-banner')), findsOneWidget);
-    expect(find.textContaining("You're offline"), findsOneWidget);
+    expect(find.textContaining("Can't reach the scanner"), findsOneWidget);
     expect(find.byType(CategoryPicker), findsOneWidget);
     expect(find.byType(StampBadge), findsNothing);
     // Banner sits above the search field.

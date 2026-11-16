@@ -43,12 +43,23 @@ Full details and the "what was and was not tested locally" notes are in
    supabase functions deploy identify
    supabase functions deploy recipes
    ```
+   **Choose how the app's key will pass the gateway first.** Functions deploy with
+   JWT verification on, and a project created now may only show `sb_publishable_...`
+   keys, which are not JWTs: every call returns `401` and every scan shows "Can't reach
+   the scanner right now". Either (a) use the project's legacy anon JWT key (dashboard,
+   Project Settings, API Keys, "Legacy anon, service_role API keys"; starts with `eyJ`;
+   never the `service_role` key) as `SUPABASE_ANON_KEY`, or (b) deploy both functions
+   with `supabase functions deploy <name> --no-verify-jwt` as a conscious choice (the
+   key is public anyway; the real protection is the input caps and the Anthropic spend
+   cap in step 8b). Details in `supabase/README.md`.
    The `recipes` function was tuned after `supabase/README.md` was first written
    (limits, `max_tokens` 1000, `days_left` 0 to 365), so deploy the current version.
 5. `curl` checks (the commands are in `supabase/README.md`, "Verify live"):
    - `identify` with a small JPEG of AA batteries: HTTP 200, `"category_id":"battery_alkaline"`,
      `"confidence"` 0.6 or higher.
    - `identify` with a 2 MB body: `413`.
+   - A `401` (`Invalid JWT`) means the key is not a JWT or JWT verification is on:
+     see the key choice above.
    - `recipes` with `{"item_name":"bananas","days_left":2}`: 200 and 2 to 3 recipes.
      Also: GET gives `405`, `{"item_name":""}` gives `400`, `days_left: 400` gives `400`,
      a body over 4 KB gives `413`.
@@ -175,6 +186,13 @@ ignored, and the last `git ls-files` command printed nothing. Re-run after
 your own commits (especially after committing `docs/eval-results.md`: it contains the
 project host name, which is not a secret, and no key). The Supabase anon key is a public
 client key by design, but still do not commit it; it is passed with `--dart-define`.
+
+## 8b. **Set a monthly spend limit on the Anthropic API key (before making the repo public)**
+
+**In the Anthropic console, set a monthly spend limit on the API key used by the
+functions.** `identify` and `recipes` have no per-user rate limit, so anyone holding the
+app's public client key (which is in the app, and in the repo if you ever commit it) can
+burn through your Anthropic credit; the spend limit is the only cap. Do this before step 9.
 
 ## 9. Make the repo public and push
 

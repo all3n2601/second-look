@@ -146,7 +146,7 @@ void main() {
 
   group('returns [] and never throws', () {
     test('on HTTP errors', () async {
-      for (final status in [400, 405, 413, 500]) {
+      for (final status in [400, 401, 403, 405, 413, 429, 500, 502, 503]) {
         stubResponse({'recipes': [recipe('a')]}, status: status);
         expect(await api().recipes('Bananas', 2), isEmpty, reason: '$status');
       }

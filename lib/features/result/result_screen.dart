@@ -495,8 +495,7 @@ class _HazardNote extends StatelessWidget {
 
 String _failureMessage(ScanFailure? failure) => switch (failure) {
   ScanFailure.offline =>
-    "You're offline, so we couldn't identify that. Pick what it is from "
-        'the list instead.',
+    "Can't reach the scanner right now. Pick what it is instead.",
   ScanFailure.timeout =>
     'That took too long. Try again, or pick what it is from the list.',
   ScanFailure.unrecognized ||
