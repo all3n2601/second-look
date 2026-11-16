@@ -9,8 +9,8 @@ Built solo for Arbiter Hacks V1, Theme Track: Rethinking Waste. A Flutter app
 
 ## The loop
 
-1. **Scan.** The camera photographs the item. The photo is downscaled to 1024 px,
-   all EXIF (including GPS) is stripped, and it goes to an Edge Function that asks
+1. **Scan.** The camera photographs the item (high resolution preset). The photo is
+   downscaled to 1024 px, all EXIF (including GPS) is stripped, and it goes to an Edge Function that asks
    a vision model one question: which of our known categories is this?
 2. **Decide.** A pure Dart decision engine turns the category plus context into
    ranked actions.
@@ -28,7 +28,8 @@ Built solo for Arbiter Hacks V1, Theme Track: Rethinking Waste. A Flutter app
    drop-offs on a map, with a directions hand-off. Use shows days left and
    recipes. Give shows nearby listings or the nearest pantry, and lets you list
    your own item.
-4. **Log.** "Mark done" records the diversion on the device. The Impact screen
+4. **Log.** "Mark done" records the diversion on the device and returns to the Scan
+   tab (so the same item cannot be logged again from its Result screen). The Impact screen
    shows items diverted per tier, kilograms kept out of the trash, a CO2e
    estimate and, for hazardous items, "X of Y hazardous items scanned went to a
    drop-off". Y is the number of distinct scanned images (one per image hash
@@ -171,9 +172,24 @@ Not yet verified, because it needs things that do not exist at the time of writi
   user base. Claiming a listing does not count toward Impact; listing your own item
   does.
 - **Listings are not private.** A listing you create stores the location you listed
-  from (or the campus fallback when location is off) and an optional photo in a
-  public bucket, readable by anyone with the project's anon key, because that is how
-  a neighbor finds it. Scan photos are not stored by the `identify` function.
+  from (or the campus fallback when location is off), rounded to about 100 m, and an
+  optional photo in a public bucket. The listing's location is visible to anyone who
+  holds the app's public key, because that is how a neighbor finds it; the device id
+  is not readable by clients, and the photo path is a random uuid. Scan photos are
+  not stored by the `identify` function.
+- **Your approximate location goes to a public API.** To find drop-offs the app
+  sends your location, rounded to about 100 m, to the public Overpass API
+  (OpenStreetMap), a third-party service; distances are then computed on the phone
+  from your exact position, which does not leave it for that lookup. The app also
+  sends your location to Supabase when you look for nearby listings.
+- **Trash-bound items are not counted as diverted.** When a category's own guidance
+  sends the item to household trash (alkaline batteries, dried latex paint, LED
+  bulbs, foam packaging, hangers and a few more), Toss shows "Got it", logs nothing
+  and adds no kg or CO2e. Categories without a drop-off concept (their `osmFilter`
+  is empty) skip the places list entirely.
+- **Manual picks of objects only reach Toss.** The manual picker has no "still
+  works?" toggle yet, so an object chosen by hand is treated as not reusable and the
+  app offers Toss only (food still gets Use). Use the camera path for Give on objects.
 - **"Mark done" is self-reported.** The app cannot confirm that someone actually
   reached a drop-off, so the Impact numbers count confirmations, not verified
   deliveries.

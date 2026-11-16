@@ -12,6 +12,14 @@ export 'image_prep.dart' show preparePhotoJpeg;
 const String kListingPhotosBucket = 'listing-photos';
 const double kDefaultNearbyRadiusMeters = 3000;
 
+/// Listing coordinates are stored rounded to 3 decimals (about 100 m), so the
+/// swap board never holds an exact home or dorm location.
+double roundCoordinate(double degrees) => (degrees * 1000).round() / 1000;
+
+/// Storage object name for a listing photo: a random uuid, nothing derived
+/// from the device or the user (no folder, no device id).
+String newListingPhotoPath() => '${const Uuid().v4()}.jpg';
+
 /// Matches `length(title) <= 120` in the `listings_insert` policy (Postgres
 /// counts characters, i.e. code points).
 const int kMaxTitleLength = 120;
@@ -102,8 +110,8 @@ abstract class ListingStore {
 
   Future<ClaimResult> claim(String listingId, String deviceId);
 
-  /// Uploads JPEG [bytes] and returns the public URL.
-  Future<String> uploadPhoto(Uint8List bytes, String deviceId);
+  /// Uploads JPEG [bytes] under a random name and returns the public URL.
+  Future<String> uploadPhoto(Uint8List bytes);
 }
 
 /// What the screens use. Fails soft for reads and surfaces
@@ -168,7 +176,7 @@ class ListingRepo {
         final jpeg = await photoPreparer(photo);
         if (jpeg == null) throw const FormatException('not an image');
         photoUrl = await store
-            .uploadPhoto(jpeg, deviceId)
+            .uploadPhoto(jpeg)
             .timeout(kListingTimeout);
       } catch (_) {
         photoUrl = null;
@@ -181,8 +189,8 @@ class ListingRepo {
             deviceId: deviceId,
             title: cleanTitle,
             categoryId: categoryId,
-            lat: lat,
-            lng: lng,
+            lat: roundCoordinate(lat),
+            lng: roundCoordinate(lng),
             photoUrl: photoUrl,
           )
           .timeout(kListingTimeout);
@@ -280,9 +288,9 @@ class SupabaseListingStore implements ListingStore {
   }
 
   @override
-  Future<String> uploadPhoto(Uint8List bytes, String deviceId) async {
+  Future<String> uploadPhoto(Uint8List bytes) async {
     final bucket = _client.storage.from(kListingPhotosBucket);
-    final path = '$deviceId/${const Uuid().v4()}.jpg';
+    final path = newListingPhotoPath();
     await bucket.uploadBinary(
       path,
       bytes,

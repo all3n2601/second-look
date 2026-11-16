@@ -184,7 +184,7 @@ class FakeListingStore implements ListingStore {
     })
   >
   inserts = [];
-  final List<({int bytes, String deviceId})> uploads = [];
+  final List<({int bytes})> uploads = [];
   final List<Uint8List> uploadedBytes = [];
   final List<({String id, String deviceId})> claimCalls = [];
 
@@ -272,11 +272,11 @@ class FakeListingStore implements ListingStore {
   }
 
   @override
-  Future<String> uploadPhoto(Uint8List bytes, String deviceId) async {
-    uploads.add((bytes: bytes.length, deviceId: deviceId));
+  Future<String> uploadPhoto(Uint8List bytes) async {
+    uploads.add((bytes: bytes.length));
     uploadedBytes.add(bytes);
     if (failUpload) throw StateError('storage down');
-    return 'https://photos.test/$deviceId/${uploads.length}.jpg';
+    return 'https://photos.test/${uploads.length}.jpg';
   }
 }
 

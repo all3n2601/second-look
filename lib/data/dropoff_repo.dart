@@ -30,7 +30,9 @@ const String _userAgent =
 
 /// Builds an Overpass QL query for nodes, ways and relations matching
 /// [osmFilter] within [radiusMeters] of the point. `out center;` makes ways
-/// and relations carry a `center` coordinate.
+/// and relations carry a `center` coordinate. The point is rounded to 3
+/// decimals (about 100 m) because the query goes to the public Overpass API;
+/// distances are still computed locally from the exact point.
 String buildOverpassQuery(
   String osmFilter,
   double lat,
@@ -38,7 +40,7 @@ String buildOverpassQuery(
   int radiusMeters,
 ) {
   final around =
-      '(around:$radiusMeters,${lat.toStringAsFixed(5)},${lng.toStringAsFixed(5)})';
+      '(around:$radiusMeters,${lat.toStringAsFixed(3)},${lng.toStringAsFixed(3)})';
   return '[out:json][timeout:${kOverpassTimeout.inSeconds}];'
       '('
       'node$osmFilter$around;'

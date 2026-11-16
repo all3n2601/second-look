@@ -32,7 +32,7 @@ Full details and the "what was and was not tested locally" notes are in
    supabase login
    supabase link --project-ref <PROJECT_REF>
    tool/sync_rules.sh                 # copy the rules table next to the functions
-   supabase db push                   # migrations 0001_init.sql and 0002_nearby.sql
+   supabase db push                   # migrations 0001_init, 0002_nearby and 0003_privacy
    ```
 3. Seed the 25 demo listings: open the dashboard SQL editor and run
    `supabase/seed.sql` (or `psql "<DB connection string>" -f supabase/seed.sql`).

@@ -95,9 +95,42 @@ void main() {
       5000,
     );
     expect(q, contains('["amenity"="recycling"]["recycling:batteries"="yes"]'));
-    expect(q, contains('around:5000,42.34000,-71.09000'));
+    expect(q, contains('around:5000,42.340,-71.090'));
     expect(q, contains('[out:json][timeout:4];'));
     expect(q, contains('out center;'));
+  });
+
+  test('buildOverpassQuery rounds the point to 3 decimals (about 100 m)', () {
+    final q = buildOverpassQuery('["amenity"="recycling"]', 42.358123, -71.089577, 5000);
+    expect(q, contains('around:5000,42.358,-71.090'));
+    expect(q, isNot(contains('42.3581')));
+    expect(q, isNot(contains('71.0895')));
+  });
+
+  test('the Overpass request carries the rounded point but distances use the '
+      'exact one', () async {
+    String? sentBody;
+    when(
+      () => client.post(
+        any(),
+        headers: any(named: 'headers'),
+        body: any(named: 'body'),
+      ),
+    ).thenAnswer((inv) async {
+      sentBody = ((inv.namedArguments[#body]) as Map)['data'] as String;
+      return http.Response(_fixture(), 200);
+    });
+    final out = await repo().nearest('battery_lithium', 42.358123, -71.089577);
+    expect(sentBody, contains('around:5000,42.358,-71.090'));
+    expect(sentBody, isNot(contains('42.358123')));
+    expect(out, isNotEmpty);
+    // Distance is measured from the exact device point, not the rounded one.
+    for (final d in out) {
+      expect(
+        d.distanceMeters,
+        closeTo(haversineMeters(42.358123, -71.089577, d.lat, d.lng), 1e-6),
+      );
+    }
   });
 
   test(

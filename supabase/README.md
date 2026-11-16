@@ -6,6 +6,7 @@ Layout:
 
 - `migrations/0001_init.sql`: PostGIS, tables `listings` / `claims` / `diversions`, RLS, `claim_listing` RPC. Clients can insert `listings` (open, non-demo, valid coordinates, title up to 120 chars) and `diversions`; `claims` has no client access at all, so `claim_listing` is the only way to claim.
 - `migrations/0002_nearby.sql`: `nearby_listings(p_category, p_lat, p_lng, p_radius_m default 3000)` RPC (open listings of one category within the radius, nearest first, max 50, radius capped at 50 km; `security invoker` so RLS applies; uses PostGIS `ST_DWithin` on the same `geography` expression as `listings_geog_idx`), plus the public `listing-photos` storage bucket (2 MB, jpeg/png/webp) with an anon insert-only policy.
+- `migrations/0003_privacy.sql`: clients can no longer read `listings.device_id`. It revokes all table privileges on `public.listings` from `anon` / `authenticated`, grants back `insert` and a column-level `select` on `id, title, photo_url, category_id, lat, lng, status, is_demo, created_at` (RLS still limits rows to open listings), and tightens `listings_insert` so `photo_url` must be null or an `https://` URL containing `/storage/v1/object/public/listing-photos/` (500 characters at most). `nearby_listings` (security invoker) never touches `device_id`, so it keeps working under the column grants; `claim_listing` is security definer and runs as the table owner, so it still reads and updates `device_id` and `status`. The app inserts with `.select('id')` only (never `select *`), which the column grant allows.
 - `seed.sql`: 25 DEMO listings near Northeastern (`is_demo = true`, `device_id = 'demo-seed'`).
 - `functions/identify/`: `validate.ts` (contract check, including kind/category consistency against the rules), `handler.ts` (testable core), `index.ts` (Anthropic call and `Deno.serve`).
 - `functions/recipes/`: `POST { item_name, days_left }` (`days_left` an integer 0 to 365 or null, otherwise 400) -> `{ recipes: [{ title, steps }] }`. `validate.ts` (`validateRecipes`: keeps only fully conforming recipes, 2 to 3 of them, title up to 80 chars and steps up to 240 chars (the prompt asks for 60 and 160, so the server is a little looser), at least 2 steps with more than 6 cut to the first 6, otherwise `[]`), `handler.ts` (testable core: 405 non-POST, 413 over 4 KB, 400 bad body, otherwise always 200 with `{ recipes: [] }` on any model failure), `index.ts` (Anthropic call with `claude-haiku-5-5`; the item name arrives from a model reading a photo, so the prompt treats it as untrusted data and it is sent only as a JSON string value).
@@ -27,7 +28,7 @@ deno test supabase/functions/
 ```sh
 supabase login
 supabase link --project-ref <PROJECT_REF>
-supabase db push                       # applies migrations/0001_init.sql and 0002_nearby.sql
+supabase db push                       # applies migrations 0001, 0002 and 0003
 ```
 
 3. Seed the demo listings: open the dashboard SQL editor and run `supabase/seed.sql` (or `psql "<DB connection string>" -f supabase/seed.sql`).
@@ -106,7 +107,7 @@ If the key is missing or the model misbehaves, `identify` still returns 200 with
 
 `rpc('nearby_listings', params: {'p_category': <text>, 'p_lat': <float>, 'p_lng': <float>, 'p_radius_m': <float, optional>})` returns rows `id, title, photo_url, category_id, lat, lng, is_demo, distance_m` for open listings, nearest first. Claimed listings never appear (the `listings_select_open` policy plus the `status = 'open'` filter).
 
-Photos go to the public bucket `listing-photos` under `<device id>/<random uuid>.jpg`. Anon can insert only (no list, update or delete); reads are served from the public URL. The app downscales to 1024 px JPEG first, and creates the listing without a photo if the upload fails.
+Photos go to the public bucket `listing-photos` under `<random uuid>.jpg` (no device id or folder in the path). Listing coordinates are rounded to 3 decimals (about 100 m) by the app before the insert. Anon can insert only (no list, update or delete); reads are served from the public URL. The app downscales to 1024 px JPEG first, and creates the listing without a photo if the upload fails.
 
 ### Verify live (after `supabase db push`)
 
@@ -121,6 +122,10 @@ select count(*) from nearby_listings('<same category>', 42.3398, -71.0892);  -- 
 Then in the app: Scan an item whose category has demo listings, open Give, claim a row (it disappears), and use "List yours" to add one (it appears after you return).
 
 ### What was and was not tested locally
+
+**Migration 0003** was applied on top of 0001, 0002 and `seed.sql` on a throwaway local Postgres 17 with roles `anon` / `authenticated` and Supabase-style default privileges (all on new tables). As `anon` and `authenticated`: `select *` and `select device_id` on `listings` fail with "permission denied"; selecting the nine granted columns works and returns open rows only; `nearby_listings` returns the nearest demo rows; `insert ... returning id` (what the app does) works with a null photo and with an `https://.../storage/v1/object/public/listing-photos/...` URL; inserts with an off-bucket URL, an `http://` URL or a `javascript:` URL are rejected by the policy, as are demo, claimed-status and over-long-title inserts; `update`, `delete` and `truncate` are denied; `claim_listing` returns `claimed`, `already_claimed` and `unavailable` correctly (it reads `device_id` as the owner); re-running 0003 is a no-op. Not tested: real PostGIS (stand-ins, see below), and PostgREST itself (the app's `.insert(...).select('id').single()` is expected to work because it only returns `id`; verify with the app after `db push`). Existing deployments need `supabase db push` for 0003.
+
+Earlier migrations (0001, 0002):
 
 Tested on a throwaway local Postgres 17 with roles `anon` / `authenticated`: 0001 (minus `create extension postgis` and the gist index) plus 0002 applied cleanly; as `anon`, `nearby_listings` returned only open listings of the category within the radius, nearest first, honoured a 500 m radius, returned nothing for out-of-range coordinates, clamped a huge radius, and dropped a listing right after `claim_listing` closed it; the bucket row had the intended limits; `anon` could insert into `storage.objects` for `listing-photos` and was rejected for another bucket and could not select.
 

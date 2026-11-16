@@ -155,10 +155,41 @@ void main() {
       expect(row.deviceId, 'dev-1');
       expect(row.categoryId, 'cables');
       expect(row.title, 'USB-C cable');
-      expect(row.lat, _lat);
-      expect(row.lng, _lng);
+      // Rounded to 3 decimals (about 100 m) before it leaves the phone.
+      expect(row.lat, 42.34);
+      expect(row.lng, -71.089);
       expect(row.photoUrl, isNull);
       expect(store.uploads, isEmpty);
+    });
+
+    test('rounds the listed location to 3 decimals', () async {
+      final store = FakeListingStore();
+      await _repo(store).create(
+        deviceId: 'dev-1',
+        title: 'Lamp',
+        categoryId: 'lamps',
+        lat: 42.358123,
+        lng: -71.089577,
+      );
+      expect(store.inserts.single.lat, 42.358);
+      expect(store.inserts.single.lng, -71.09);
+    });
+
+    test('roundCoordinate keeps 3 decimals and is stable on rounded input', () {
+      expect(roundCoordinate(42.3584999), 42.358);
+      expect(roundCoordinate(42.3585001), 42.359);
+      expect(roundCoordinate(-71.0), -71.0);
+      expect(roundCoordinate(roundCoordinate(42.358123)), 42.358);
+      expect(roundCoordinate(0.0004), 0.0);
+    });
+
+    test('photo storage path is a random uuid with no device id or folder', () {
+      final a = newListingPhotoPath();
+      final b = newListingPhotoPath();
+      expect(a, matches(RegExp(r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-'
+          r'[0-9a-f]{4}-[0-9a-f]{12}\.jpg$')));
+      expect(a, isNot(contains('/')));
+      expect(a, isNot(b));
     });
 
     test('downscales the photo to 1024 px JPEG before upload', () async {
@@ -379,7 +410,7 @@ void main() {
         throwsA(isA<ListingsUnavailable>()),
       );
       await expectLater(
-        store.uploadPhoto(Uint8List(1), 'dev'),
+        store.uploadPhoto(Uint8List(1)),
         throwsA(isA<ListingsUnavailable>()),
       );
     });
