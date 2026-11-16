@@ -76,6 +76,16 @@ flutter:
     - assets/
     - assets/seed/
 
+  # Bundled variable fonts (SIL OFL; license texts live beside the files).
+  # Weights are applied through the wght axis, see lib/theme/tokens.dart.
+  fonts:
+    - family: BigShoulders
+      fonts:
+        - asset: assets/fonts/BigShouldersDisplay-VF.ttf
+    - family: PublicSans
+      fonts:
+        - asset: assets/fonts/PublicSans-VF.ttf
+
   # To add assets to your application, add an assets section, like this:
   # assets:
   #   - images/a_dot_burr.jpeg
