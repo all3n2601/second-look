@@ -20,6 +20,9 @@ class Tokens {
   /// as in the design's `.stamp.c-toss`. Not for use as a fill.
   static const Color tossInk = Color(0xFFB07C00);
 
+  /// Ground of the amber warning banner (design's `.banner`).
+  static const Color warnBanner = Color(0xFFF7E3A6);
+
   static const String displayFont = 'BigShoulders';
   static const String bodyFont = 'PublicSans';
 

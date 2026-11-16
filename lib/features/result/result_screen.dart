@@ -70,7 +70,6 @@ class _ResultScreenState extends ConsumerState<ResultScreen> {
 
 /// A scan the user chose by hand: full confidence, no condition or freshness
 /// information, never reusable. Food therefore lands on "Use it up soon".
-@visibleForTesting
 ScanResult scanFromRule(DisposalRule rule) => ScanResult(
   itemName: rule.name,
   kind: rule.kind,
@@ -522,7 +521,10 @@ class _NoScan extends ConsumerWidget {
       padding: const EdgeInsets.fromLTRB(18, 6, 18, 18),
       children: [
         if (message != null) ...[
-          _Banner(message: message),
+          _Banner(
+            message: message,
+            offline: failure == ScanFailure.offline,
+          ),
           const SizedBox(height: 12),
         ],
         rules.when(
@@ -540,11 +542,14 @@ class _NoScan extends ConsumerWidget {
   }
 }
 
-/// Warning banner as in the design: amber ground, cloud icon, message.
+/// Warning banner as in the design: amber ground, icon, message. The
+/// cloud-off icon is only for the offline case; everything else gets a
+/// neutral info icon.
 class _Banner extends StatelessWidget {
-  const _Banner({required this.message});
+  const _Banner({required this.message, this.offline = false});
 
   final String message;
+  final bool offline;
 
   @override
   Widget build(BuildContext context) {
@@ -555,16 +560,16 @@ class _Banner extends StatelessWidget {
         key: const ValueKey('result-banner'),
         padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
         decoration: BoxDecoration(
-          color: const Color(0xFFF7E3A6),
+          color: Tokens.warnBanner,
           borderRadius: BorderRadius.circular(4),
         ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Padding(
-              padding: EdgeInsets.only(top: 1),
+            Padding(
+              padding: const EdgeInsets.only(top: 1),
               child: Icon(
-                Icons.cloud_off_outlined,
+                offline ? Icons.cloud_off_outlined : Icons.info_outline,
                 size: 18,
                 color: Tokens.ink,
               ),

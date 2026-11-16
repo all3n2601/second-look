@@ -202,6 +202,36 @@ void main() {
             tester.getTopLeft(find.byKey(const ValueKey('picker-search'))).dy));
   });
 
+  testWidgets('banner icon: cloud-off only when offline, info otherwise',
+      (tester) async {
+    Finder icon(IconData d) => find.descendant(
+        of: find.byKey(const ValueKey('result-banner')),
+        matching: find.byIcon(d));
+
+    await tester.pumpWidget(_result(
+        const ResultArgs(failure: ScanFailure.offline)));
+    await tester.pumpAndSettle();
+    expect(icon(Icons.cloud_off_outlined), findsOneWidget);
+
+    for (final f in [ScanFailure.timeout, ScanFailure.unrecognized]) {
+      // Unmount first so the router (and its initial extra) is rebuilt.
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpWidget(_result(ResultArgs(failure: f)));
+      await tester.pumpAndSettle();
+      expect(icon(Icons.cloud_off_outlined), findsNothing, reason: '$f');
+      expect(icon(Icons.info_outline), findsOneWidget, reason: '$f');
+    }
+  });
+
+  testWidgets('banner uses the Tokens.warnBanner ground', (tester) async {
+    await tester.pumpWidget(_result(
+        const ResultArgs(failure: ScanFailure.offline)));
+    await tester.pumpAndSettle();
+    final box = tester.widget<Container>(
+        find.byKey(const ValueKey('result-banner')));
+    expect((box.decoration! as BoxDecoration).color, Tokens.warnBanner);
+  });
+
   testWidgets('timeout failure shows the took-too-long message',
       (tester) async {
     await tester.pumpWidget(_result(
