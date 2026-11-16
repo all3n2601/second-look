@@ -6,6 +6,7 @@ import 'package:second_look/core/disposal_rules.dart';
 import 'package:second_look/core/models.dart';
 import 'package:second_look/data/scan_api.dart';
 import 'package:second_look/features/result/result_args.dart';
+import 'package:second_look/features/toss/toss_screen.dart';
 import 'package:second_look/providers.dart';
 import 'package:second_look/theme/tokens.dart';
 import 'package:second_look/widgets/stamp_badge.dart';
@@ -18,6 +19,11 @@ Widget _result(ResultArgs args, {RuleBook? rules}) {
   return ProviderScope(
     overrides: [
       ruleBookProvider.overrideWith((ref) => book),
+      // The Toss screen is reachable from here; keep it off the network.
+      dropOffRepoProvider.overrideWith((ref) => FakeDropOffRepo(const [])),
+      locationProvider.overrideWith(
+        (ref) => const UserLocation(kFallbackLocation, isFallback: true),
+      ),
       routerProvider.overrideWith((ref) {
         final r = buildRouter(initialLocation: '/result', initialExtra: args);
         ref.onDispose(r.dispose);
@@ -102,7 +108,9 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('result-block')));
     await tester.pumpAndSettle();
-    expect(find.text('Toss screen: battery_lithium'), findsOneWidget);
+    expect(find.byType(TossScreen), findsOneWidget);
+    expect(find.text(loadRuleBook().byId('battery_lithium')!.name),
+        findsWidgets);
   });
 
   testWidgets('tapping the GIVE row navigates to /give with the scan',

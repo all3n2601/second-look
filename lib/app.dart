@@ -6,6 +6,7 @@ import 'core/models.dart';
 import 'features/result/result_args.dart';
 import 'features/result/result_screen.dart';
 import 'features/scan/scan_screen.dart';
+import 'features/toss/toss_screen.dart';
 import 'theme/app_theme.dart';
 
 /// Builds the app router. Tests build their own with a different
@@ -54,10 +55,8 @@ GoRouter buildRouter({String initialLocation = '/scan', Object? initialExtra}) {
       GoRoute(
         path: '/toss',
         parentNavigatorKey: rootNavigatorKey,
-        builder: (context, state) => _PlaceholderPage(
-          title: 'Toss',
-          detail: state.uri.queryParameters['rule'] ?? '',
-        ),
+        builder: (context, state) =>
+            TossScreen(ruleId: state.uri.queryParameters['rule'] ?? ''),
       ),
       GoRoute(
         path: '/give',
