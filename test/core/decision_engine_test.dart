@@ -9,6 +9,7 @@ DisposalRule rule({
   String guidance = 'Put it in the trash. Do not recycle it.',
   double co2e = 10,
   double kg = 2,
+  bool divertsFromTrash = true,
 }) =>
     DisposalRule(
       id: 'test_rule',
@@ -21,6 +22,7 @@ DisposalRule rule({
       kgPerItem: kg,
       co2ePerItem: co2e,
       source: 'https://example.com',
+      divertsFromTrash: divertsFromTrash,
     );
 
 ScanResult scan({
@@ -161,5 +163,28 @@ void main() {
     expect(impactFor(Tier.give, r).co2eKg, closeTo(8, 1e-9));
     expect(impactFor(Tier.toss, r).co2eKg, closeTo(3, 1e-9));
     expect(impactFor(Tier.give, r).kg, 2);
+  });
+
+  group('trash-bound rules (divertsFromTrash: false)', () {
+    final trash = rule(co2e: 10, kg: 2, divertsFromTrash: false);
+
+    test('Toss counts zero kg and zero CO2e', () {
+      final i = impactFor(Tier.toss, trash);
+      expect(i.kg, 0);
+      expect(i.co2eKg, 0);
+    });
+
+    test('Use and Give are unaffected', () {
+      expect(impactFor(Tier.use, trash).kg, 2);
+      expect(impactFor(Tier.use, trash).co2eKg, closeTo(10, 1e-9));
+      expect(impactFor(Tier.give, trash).kg, 2);
+      expect(impactFor(Tier.give, trash).co2eKg, closeTo(8, 1e-9));
+    });
+
+    test('a diverting rule still counts on Toss', () {
+      final i = impactFor(Tier.toss, rule(co2e: 10, kg: 2));
+      expect(i.kg, 2);
+      expect(i.co2eKg, closeTo(3, 1e-9));
+    });
   });
 }

@@ -8,6 +8,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:second_look/app.dart';
 import 'package:second_look/core/models.dart';
 import 'package:second_look/data/scan_api.dart';
+import 'package:second_look/data/scan_cache.dart';
+import 'package:second_look/features/scan/camera_gateway.dart';
+import 'package:second_look/features/scan/scan_screen.dart';
 import 'package:second_look/features/use/use_screen.dart';
 import 'package:second_look/data/diversion_repo.dart';
 import 'package:second_look/providers.dart';
@@ -48,8 +51,8 @@ ScanResult _object(String categoryId, {String name = 'Desk lamp'}) => ScanResult
   reusable: true,
 );
 
-List<Override> _overrides(FakeRecipesApi api) => [
-  diversionRepoProvider.overrideWithValue(InMemoryDiversionRepo()),
+List<Override> _overrides(FakeRecipesApi api, [DiversionRepo? repo]) => [
+  diversionRepoProvider.overrideWithValue(repo ?? InMemoryDiversionRepo()),
   ruleBookProvider.overrideWith((ref) => loadRuleBook()),
   scanApiProvider.overrideWith((ref) async => api),
 ];
@@ -460,5 +463,39 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(UseScreen), findsOneWidget);
     expect(find.text('Banana bread'), findsOneWidget);
+  });
+
+  group('mark done navigation', () {
+    testWidgets('goes to the Scan tab root, not back to Result', (tester) async {
+      tester.view.physicalSize = const Size(390 * 3, 844 * 3);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      final repo = InMemoryDiversionRepo();
+      final router = buildRouter(initialLocation: '/scan');
+      addTearDown(router.dispose);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            ..._overrides(FakeRecipesApi(result: _recipes), repo),
+            cameraGatewayProvider.overrideWithValue(FakeCameraGateway()),
+            scanCacheProvider.overrideWithValue(InMemoryScanCache()),
+          ],
+          child: MaterialApp.router(theme: buildTheme(), routerConfig: router),
+        ),
+      );
+      await tester.pumpAndSettle();
+      router.push('/result');
+      await tester.pumpAndSettle();
+      router.push('/use', extra: _food());
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Mark done'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(UseScreen), findsNothing);
+      expect(find.byKey(ScanScreen.shutterKey), findsOneWidget);
+      expect(router.canPop(), isFalse);
+      expect(repo.logged.single.tier, Tier.use);
+    });
   });
 }

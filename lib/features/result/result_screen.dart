@@ -46,7 +46,12 @@ class _ResultScreenState extends ConsumerState<ResultScreen> {
           if (options.isEmpty) {
             return _NoScan(failure: ScanFailure.unrecognized, onPick: _onPick);
           }
-          return _Options(scan: scan, options: options);
+          final rule = book.byId(scan.categoryId);
+          return _Options(
+            scan: scan,
+            options: options,
+            hasDropOffs: rule != null && rule.osmFilter.isNotEmpty,
+          );
         },
       );
     }
@@ -118,10 +123,18 @@ void _open(BuildContext context, ActionOption option, ScanResult scan) {
 }
 
 class _Options extends StatelessWidget {
-  const _Options({required this.scan, required this.options});
+  const _Options({
+    required this.scan,
+    required this.options,
+    required this.hasDropOffs,
+  });
 
   final ScanResult scan;
   final List<ActionOption> options;
+
+  /// False when the category has no drop-off search (empty `osmFilter`): the
+  /// Toss block then says "See how" instead of "See drop-offs".
+  final bool hasDropOffs;
 
   @override
   Widget build(BuildContext context) {
@@ -134,6 +147,7 @@ class _Options extends StatelessWidget {
         _TallBlock(
           option: options.first,
           hazardous: hazardous,
+          hasDropOffs: hasDropOffs,
           daysLeft: scan.kind == ItemKind.food && options.first.tier == Tier.use
               ? scan.daysLeft
               : null,
@@ -230,22 +244,24 @@ class _TagClipper extends CustomClipper<Path> {
   bool shouldReclip(_TagClipper old) => false;
 }
 
-String _whereLabel(Tier tier) => switch (tier) {
+String _whereLabel(Tier tier, {required bool hasDropOffs}) => switch (tier) {
   Tier.use => 'See how',
   Tier.give => 'Give it away',
-  Tier.toss => 'See drop-offs',
+  Tier.toss => hasDropOffs ? 'See drop-offs' : 'See how',
 };
 
 class _TallBlock extends StatelessWidget {
   const _TallBlock({
     required this.option,
     required this.hazardous,
+    required this.hasDropOffs,
     required this.onTap,
     this.daysLeft,
   });
 
   final ActionOption option;
   final bool hazardous;
+  final bool hasDropOffs;
 
   /// Time left for fresh food on the USE block; draws the days bar.
   final int? daysLeft;
@@ -323,7 +339,7 @@ class _TallBlock extends StatelessWidget {
                         children: [
                           Flexible(
                             child: Text(
-                              _whereLabel(option.tier),
+                              _whereLabel(option.tier, hasDropOffs: hasDropOffs),
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
                                 fontFamily: Tokens.bodyFont,

@@ -36,11 +36,12 @@ On screen: the Scan screen with the camera live. No clicks yet.
 > MassDEP and the City of Boston: tape the terminals, keep it out of trash and
 > recycling. Below that, the nearest valid drop-offs on a map, from OpenStreetMap,
 > with a built-in Boston list as backup. One tap hands off to Maps for directions.
-> After I drop it off I tap Mark done."
+> After I drop it off I tap Mark done, which takes me back to the camera."
 
 Taps: shutter, Result (stamp reads Toss), open the Toss block, scroll to the map
 and drop-off list, hover a finger over Directions without launching Maps, tap
-Mark done.
+Mark done (the app returns to the Scan screen; it does not go back to Result, so the
+same item cannot be logged twice).
 
 ### 0:55-1:30 Food, Use and Give
 
@@ -50,8 +51,8 @@ Mark done.
 > it, and only then throw it out. I'll mark it used."
 
 Taps: shutter, Result shows Use, Give, Toss rows. Open Give briefly (nearest
-pantry), Back, open Use (recipes), tap Mark done on Use. Mark done only once for
-the banana, on Use, so it is not counted twice.
+pantry), Back, open Use (recipes), tap Mark done on Use (the app then returns to the
+Scan screen). Mark done only once for the banana, on Use, so it is not counted twice.
 
 ### 1:30-1:55 A reusable object, list it
 
@@ -61,7 +62,8 @@ the banana, on Use, so it is not counted twice.
 > listings match, the photo is optional. Listing it counts as one item given."
 
 Taps: shutter, open Give, show the nearby demo listings (they carry a "demo" tag),
-tap List yours, Save. Say "list an item", not "claim". Claiming a listing is not
+tap List yours, then List item (the app saves it, shows "Listed" and returns to the Scan
+screen). Say "list an item", not "claim". Claiming a listing is not
 counted in Impact and the lister is not notified; do not demonstrate it.
 
 ### 1:55-2:20 Impact and the eval numbers

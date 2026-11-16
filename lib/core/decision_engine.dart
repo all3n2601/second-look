@@ -19,10 +19,18 @@ class Impact {
   final double co2eKg;
 }
 
-Impact impactFor(Tier tier, DisposalRule rule) => Impact(
-      kg: rule.kgPerItem,
-      co2eKg: rule.co2ePerItem * kTierCo2eFactor[tier]!,
-    );
+/// Impact of one item at [tier]. Tossing an item whose rule sends it to
+/// household trash anyway ([DisposalRule.divertsFromTrash] false) keeps
+/// nothing out of the trash, so it is zero.
+Impact impactFor(Tier tier, DisposalRule rule) {
+  if (tier == Tier.toss && !rule.divertsFromTrash) {
+    return const Impact(kg: 0, co2eKg: 0);
+  }
+  return Impact(
+    kg: rule.kgPerItem,
+    co2eKg: rule.co2ePerItem * kTierCo2eFactor[tier]!,
+  );
+}
 
 const String _giveSubtitle = 'Pass it on to someone who can use it';
 

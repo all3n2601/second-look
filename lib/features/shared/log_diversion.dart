@@ -34,6 +34,9 @@ Future<void> Function() resolveDiversionLog(
       rule = null;
     }
     if (rule == null) return;
+    // Tossing something the guidance sends to the trash anyway is not a
+    // diversion, so it is never logged.
+    if (tier == Tier.toss && !rule.divertsFromTrash) return;
     await log(tier, rule);
   };
 }

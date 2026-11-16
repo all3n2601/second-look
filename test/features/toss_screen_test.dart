@@ -15,6 +15,9 @@ import 'package:second_look/core/disposal_rules.dart';
 import 'package:second_look/core/models.dart';
 import 'package:second_look/features/toss/toss_screen.dart';
 import 'package:second_look/data/diversion_repo.dart';
+import 'package:second_look/data/scan_cache.dart';
+import 'package:second_look/features/scan/camera_gateway.dart';
+import 'package:second_look/features/scan/scan_screen.dart';
 import 'package:second_look/providers.dart';
 import 'package:second_look/theme/app_theme.dart';
 
@@ -52,6 +55,10 @@ class _Harness {
   }) : repo = FakeDropOffRepo(drops, error: repoError, gate: gate);
 
   final FakeDropOffRepo repo;
+  final InMemoryDiversionRepo diversions = InMemoryDiversionRepo();
+
+  /// How many times the screen asked for the device location.
+  int locationReads = 0;
   final UserLocation location;
   final List<Uri> launched = [];
   final bool launchResult;
@@ -74,10 +81,15 @@ class _Harness {
   }
 
   List<Override> get overrides => [
-    diversionRepoProvider.overrideWithValue(InMemoryDiversionRepo()),
+    diversionRepoProvider.overrideWithValue(diversions),
+    cameraGatewayProvider.overrideWithValue(FakeCameraGateway()),
+    scanCacheProvider.overrideWithValue(InMemoryScanCache()),
     ruleBookProvider.overrideWith((ref) => _rules()),
     dropOffRepoProvider.overrideWith((ref) => repo),
-    locationProvider.overrideWith((ref) => location),
+    locationProvider.overrideWith((ref) {
+      locationReads++;
+      return location;
+    }),
     tileProviderFactoryProvider.overrideWithValue(BlankTileProvider.new),
     urlLauncherProvider.overrideWithValue((uri) async {
       launched.add(uri);
@@ -657,5 +669,164 @@ void main() {
     // A rule without a caveat shows none in the empty state.
     await _pump(tester, _Harness(), 'paint_oil');
     expect(find.byKey(const ValueKey('toss-caveat')), findsNothing);
+  });
+
+  group('rules without a drop-off concept (empty osmFilter)', () {
+    testWidgets('skip the places section: no location, no map, no empty card',
+        (tester) async {
+      final h = _Harness(drops: [_drop('Should not show', 100)]);
+      await _pump(tester, h, 'glass_container');
+
+      final rule = loadRuleBook().byId('glass_container')!;
+      expect(rule.osmFilter, isEmpty);
+      expect(find.text(rule.guidance), findsOneWidget);
+      expect(find.text('No drop-off found nearby'), findsNothing);
+      expect(find.text('Open city waste site'), findsNothing);
+      expect(find.byType(FlutterMap), findsNothing);
+      expect(find.text('Should not show'), findsNothing);
+      expect(find.byType(LoadingRow), findsNothing);
+      expect(h.repo.calls, isEmpty);
+      expect(h.locationReads, 0);
+      // Recycling is a real diversion: the normal footer.
+      expect(find.text('Mark done'), findsOneWidget);
+      expect(find.text('Got it'), findsNothing);
+    });
+
+    testWidgets('a rule with an osmFilter still asks for places',
+        (tester) async {
+      final h = _Harness(drops: [_drop('Spot', 100)]);
+      await _pump(tester, h, 'battery_lithium');
+      expect(h.repo.calls, hasLength(1));
+      expect(h.locationReads, 1);
+    });
+  });
+
+  group('trash-bound rules (divertsFromTrash: false)', () {
+    testWidgets('footer reads Got it, not Mark done', (tester) async {
+      final h = _Harness();
+      await _pump(tester, h, 'battery_alkaline');
+      expect(loadRuleBook().byId('battery_alkaline')!.divertsFromTrash, isFalse);
+      expect(find.text('Got it'), findsOneWidget);
+      expect(find.text('Mark done'), findsNothing);
+    });
+
+    testWidgets('Got it logs nothing and shows no "Marked done" toast', (
+      tester,
+    ) async {
+      final h = _Harness();
+      await _pump(tester, h, 'battery_alkaline');
+      await tester.tap(find.text('Got it'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(h.diversions.logged, isEmpty);
+      expect(find.text('Marked done'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('Got it ignores an injected onDone and leaves the screen', (
+      tester,
+    ) async {
+      var done = 0;
+      final h = _Harness();
+      tester.view.physicalSize = const Size(390 * 3, 844 * 3);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      final navKey = GlobalKey<NavigatorState>();
+      await tester.pumpWidget(ProviderScope(
+        overrides: h.overrides,
+        child: MaterialApp(
+          navigatorKey: navKey,
+          theme: buildTheme(),
+          home: const Scaffold(body: Text('Underlay page')),
+        ),
+      ));
+      navKey.currentState!.push(MaterialPageRoute<void>(
+        builder: (_) => TossScreen(
+          ruleId: 'hangers',
+          onDone: () async => done++,
+        ),
+      ));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Got it'));
+      await tester.pumpAndSettle();
+      expect(done, 0);
+      expect(find.byType(TossScreen), findsNothing);
+      expect(find.text('Underlay page'), findsOneWidget);
+    });
+
+    testWidgets('a diverting Toss still logs one TOSS diversion', (
+      tester,
+    ) async {
+      final h = _Harness(drops: [_drop('Spot', 300)]);
+      await _pump(tester, h, 'battery_lithium');
+      await tester.tap(find.text('Mark done'));
+      await tester.pumpAndSettle();
+      expect(h.diversions.logged.map((e) => (e.tier, e.rule.id)), [
+        (Tier.toss, 'battery_lithium'),
+      ]);
+    });
+
+    testWidgets('trash-bound rules that do have an osmFilter keep the places',
+        (tester) async {
+      final h = _Harness(drops: [_drop('Oil depot', 300)]);
+      await _pump(tester, h, 'cooking_oil');
+      expect(find.text('Got it'), findsOneWidget);
+      expect(find.text('Oil depot'), findsOneWidget);
+    });
+  });
+
+  group('Mark done goes to the Scan tab root', () {
+    testWidgets('from /scan -> /result -> /toss, Result is gone too', (
+      tester,
+    ) async {
+      final h = _Harness(drops: [_drop('Spot', 300)]);
+      final router = buildRouter(initialLocation: '/scan');
+      addTearDown(router.dispose);
+      tester.view.physicalSize = const Size(390 * 3, 844 * 3);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(ProviderScope(
+        overrides: h.overrides,
+        child: MaterialApp.router(theme: buildTheme(), routerConfig: router),
+      ));
+      await tester.pumpAndSettle();
+      router.push('/result');
+      await tester.pumpAndSettle();
+      router.push('/toss?rule=battery_lithium');
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Mark done'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(TossScreen), findsNothing);
+      expect(find.byKey(ScanScreen.shutterKey), findsOneWidget);
+      expect(router.canPop(), isFalse);
+      expect(h.diversions.logged, hasLength(1));
+    });
+
+    testWidgets('Got it also lands on the Scan root', (tester) async {
+      final h = _Harness();
+      final router = buildRouter(initialLocation: '/scan');
+      addTearDown(router.dispose);
+      tester.view.physicalSize = const Size(390 * 3, 844 * 3);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(ProviderScope(
+        overrides: h.overrides,
+        child: MaterialApp.router(theme: buildTheme(), routerConfig: router),
+      ));
+      await tester.pumpAndSettle();
+      router.push('/result');
+      await tester.pumpAndSettle();
+      router.push('/toss?rule=battery_alkaline');
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Got it'));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(ScanScreen.shutterKey), findsOneWidget);
+      expect(router.canPop(), isFalse);
+      expect(h.diversions.logged, isEmpty);
+    });
   });
 }

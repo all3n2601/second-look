@@ -5,7 +5,10 @@ top-1 category accuracy, accuracy at the app's act threshold (confidence 0.6),
 the share of photos that would fall back to the manual picker, mean and p95
 latency, and every wrong answer. It sends each photo exactly as the app does
 (same downscale to 1024 px at JPEG quality 80 with all EXIF stripped, same
-headers, same body) and uses the app's 8 second timeout.
+headers, same body) and uses the app's 8 second timeout. The app captures at the
+camera package's `high` resolution preset and then downscales to 1024 px, so
+photograph eval items with the phone's normal camera app at its normal
+resolution (do not pre-shrink them); the harness does the same downscale.
 
 No measured numbers exist yet. `docs/eval-results.md` is deliberately not in the
 repo: it must only ever hold numbers from a real run.

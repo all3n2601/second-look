@@ -36,6 +36,57 @@ void main() {
     }
   });
 
+  group('divertsFromTrash', () {
+    String json(String extra) => '''
+{"method":"m","rules":[{"id":"x","name":"X","kind":"object","hazard":"h",
+"guidance":"g","osmFilter":"","reuseTip":null,"kgPerItem":1,"co2ePerItem":1,
+"source":"https://example.com"$extra}]}''';
+
+    test('defaults to true when absent', () {
+      expect(RuleBook.fromJson(json('')).byId('x')!.divertsFromTrash, isTrue);
+    });
+
+    test('parses an explicit false (and true)', () {
+      expect(
+        RuleBook.fromJson(json(',"divertsFromTrash":false'))
+            .byId('x')!
+            .divertsFromTrash,
+        isFalse,
+      );
+      expect(
+        RuleBook.fromJson(json(',"divertsFromTrash":true'))
+            .byId('x')!
+            .divertsFromTrash,
+        isTrue,
+      );
+    });
+
+    test('every rule marked false has guidance that sends it to the trash', () {
+      final trashBound = book.all.where((r) => !r.divertsFromTrash).toList();
+      expect(trashBound, isNotEmpty);
+      for (final r in trashBound) {
+        expect(
+          RegExp(r'trash|garbage', caseSensitive: false).hasMatch(r.guidance),
+          isTrue,
+          reason: '${r.id} is marked trash-bound but its guidance does not '
+              'mention trash',
+        );
+      }
+    });
+
+    test('hazardous and food rules always count as diversions', () {
+      for (final r in book.all) {
+        if (r.kind != ItemKind.object) {
+          expect(r.divertsFromTrash, isTrue, reason: r.id);
+        }
+      }
+    });
+
+    test('the method note says trash-bound items carry zero impact', () {
+      expect(book.method.toLowerCase(), contains('zero'));
+    });
+  });
+
   test('byId returns null for an unknown id', () {
     expect(book.byId('no_such_category'), isNull);
     expect(book.byId('battery_lithium'), isNotNull);

@@ -105,9 +105,17 @@ class TossScreen extends ConsumerWidget {
         if (rule == null) return const _UnknownRule();
         return ScreenFrame(
           title: rule.name,
-          footer: MarkDoneButton(
-            onDone: onDone ?? logDiversionFor(ref, Tier.toss, rule.id),
-          ),
+          // Trash-bound items (the guidance itself says household trash) are
+          // not a diversion: nothing is logged and no toast says "done".
+          footer: rule.divertsFromTrash
+              ? MarkDoneButton(
+                  onDone: onDone ?? logDiversionFor(ref, Tier.toss, rule.id),
+                )
+              : const MarkDoneButton(
+                  onDone: null,
+                  label: 'Got it',
+                  showToast: false,
+                ),
           child: _TossBody(rule: rule),
         );
       },
@@ -124,6 +132,18 @@ void leaveToss(BuildContext context) {
     Navigator.of(context).maybePop();
   } else if (router.canPop()) {
     router.pop();
+  } else {
+    router.go('/scan');
+  }
+}
+
+/// After a successful "Mark done" (or "Got it"): go to the Scan tab root so
+/// the item's other options cannot be logged a second time from Result. Without
+/// a router (plain Navigator, as in tests) it pops the current route if it can.
+void leaveToScan(BuildContext context) {
+  final router = GoRouter.maybeOf(context);
+  if (router == null) {
+    Navigator.of(context).maybePop();
   } else {
     router.go('/scan');
   }
@@ -210,9 +230,21 @@ class _UnknownRule extends StatelessWidget {
 }
 
 class MarkDoneButton extends StatefulWidget {
-  const MarkDoneButton({super.key, required this.onDone});
+  const MarkDoneButton({
+    super.key,
+    required this.onDone,
+    this.label = 'Mark done',
+    this.showToast = true,
+  });
 
   final Future<void> Function()? onDone;
+
+  /// Button text ("Got it" for items that are not a diversion).
+  final String label;
+
+  /// Whether a successful press shows the "Marked done" toast. Failures
+  /// always show their error toast.
+  final bool showToast;
 
   @override
   State<MarkDoneButton> createState() => _MarkDoneButtonState();
@@ -233,13 +265,15 @@ class _MarkDoneButtonState extends State<MarkDoneButton> {
       ok = false;
       message = "Couldn't save that. Try again.";
     }
-    messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+    if (!ok || widget.showToast) {
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(message)));
+    }
     // The user may have left (Back) while onDone ran: then there is nothing
-    // to pop, and popping would remove the screen underneath.
+    // to leave, and popping would remove the screen underneath.
     if (!mounted) return;
-    if (ok) leaveToss(context);
+    if (ok) leaveToScan(context);
     if (mounted) setState(() => _busy = false);
   }
 
@@ -249,7 +283,7 @@ class _MarkDoneButtonState extends State<MarkDoneButton> {
       width: double.infinity,
       child: FilledButton(
         onPressed: _busy ? null : _press,
-        child: const Text('Mark done'),
+        child: Text(widget.label),
       ),
     );
   }
@@ -262,7 +296,11 @@ class _TossBody extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final places = ref.watch(tossPlacesProvider(rule.id));
+    // No drop-off concept (empty osmFilter, e.g. items that go in the trash or
+    // the blue bin): skip the places section, and the location request with it.
+    final places = rule.osmFilter.isEmpty
+        ? null
+        : ref.watch(tossPlacesProvider(rule.id));
     final theme = Theme.of(context);
     final hazardous = rule.kind == ItemKind.hazardous;
 
@@ -280,7 +318,7 @@ class _TossBody extends ConsumerWidget {
         const SizedBox(height: 10),
         Text(rule.guidance, style: theme.textTheme.bodyMedium),
         const SizedBox(height: 12),
-        ...places.when(
+        if (places != null) ...places.when(
           loading: () => const [LoadingRow()],
           error: (_, _) => [_EmptyBlock(rule: rule)],
           data: (data) => [

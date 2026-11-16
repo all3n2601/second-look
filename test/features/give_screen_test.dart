@@ -14,6 +14,9 @@ import 'package:second_look/data/diversion_repo.dart';
 import 'package:second_look/data/dropoff_repo.dart';
 import 'package:second_look/data/listing_repo.dart';
 import 'package:second_look/data/photo_picker.dart';
+import 'package:second_look/data/scan_cache.dart';
+import 'package:second_look/features/scan/camera_gateway.dart';
+import 'package:second_look/features/scan/scan_screen.dart';
 import 'package:second_look/features/give/give_screen.dart';
 import 'package:second_look/features/give/list_item_screen.dart';
 import 'package:second_look/features/impact/impact_screen.dart';
@@ -111,6 +114,9 @@ class _Harness {
 
   List<Override> get overrides => [
     ruleBookProvider.overrideWith((ref) => loadRuleBook()),
+    // Mark done / a saved listing lands on the Scan tab (routed tests).
+    cameraGatewayProvider.overrideWithValue(FakeCameraGateway()),
+    scanCacheProvider.overrideWithValue(InMemoryScanCache()),
     listingStoreProvider.overrideWithValue(store),
     // Photo preparation inline: isolates do not mix with the test clock.
     listingRepoProvider.overrideWithValue(
@@ -359,7 +365,7 @@ void main() {
       expect(size.height, greaterThanOrEqualTo(48));
     });
 
-    testWidgets('List yours opens the form; listing returns to a fresh list', (
+    testWidgets('List yours opens the form; listing goes to the Scan tab', (
       tester,
     ) async {
       final h = _Harness();
@@ -377,9 +383,11 @@ void main() {
 
       expect(find.text('Listed'), findsOneWidget);
       expect(find.text('List an item'), findsNothing);
-      // Back on Give with the new listing fetched.
-      expect(find.text('1 similar item listed nearby'), findsOneWidget);
-      expect(find.text('USB-C charger'), findsWidgets);
+      // Listing logged the GIVE, so the app lands on the Scan tab root (not
+      // back on Give or Result, where the item could be logged again).
+      expect(find.byType(GiveScreen), findsNothing);
+      expect(find.byKey(ScanScreen.shutterKey), findsOneWidget);
+      expect(h.store.inserts, hasLength(1));
     });
   });
 
@@ -441,6 +449,35 @@ void main() {
 
       expect(done, 1);
       expect(find.text('Marked done'), findsOneWidget);
+    });
+  });
+
+  group('Give (food) mark done navigation', () {
+    testWidgets('Mark done goes to the Scan tab root, not back to Result', (
+      tester,
+    ) async {
+      final h = _Harness(pantries: [_pantry()]);
+      final router = buildRouter(initialLocation: '/scan');
+      addTearDown(router.dispose);
+      await _show(
+        tester,
+        ProviderScope(
+          overrides: h.overrides,
+          child: MaterialApp.router(theme: buildTheme(), routerConfig: router),
+        ),
+      );
+      router.push('/result');
+      await tester.pumpAndSettle();
+      router.push('/give', extra: bananaScan);
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Mark done'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(GiveScreen), findsNothing);
+      expect(find.byKey(ScanScreen.shutterKey), findsOneWidget);
+      expect(router.canPop(), isFalse);
+      expect(h.diversions.logged.single.tier, Tier.give);
     });
   });
 

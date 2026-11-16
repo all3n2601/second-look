@@ -1,7 +1,7 @@
 {
   "version": 1,
   "retrieved": "2026-11-16",
-  "method": "kgPerItem is a rough per-item mass estimate (for example about 23 g for one AA cell, about 8 kg for an empty 20 lb propane cylinder). co2ePerItem is kgPerItem multiplied by a rounded kg CO2e per kg factor chosen in the spirit of the EPA WARM (Waste Reduction Model) approach, which credits the emissions avoided when a material is recycled, composted or reused instead of landfilled or incinerated: about 0.2 to 1 for low-benefit streams (trash-safe items, food, paint, cooking oil, medication, sharps), 1.5 to 3.2 for metals, textiles, electronics and bulbs, 4 for lithium cells. These factors are rounded estimates, not values looked up item by item in the WARM tables, and real results vary a lot by product, so treat every number as a rough order-of-magnitude estimate for an impact tally, not a measurement.",
+  "method": "kgPerItem is a rough per-item mass estimate (for example about 23 g for one AA cell, about 8 kg for an empty 20 lb propane cylinder). co2ePerItem is kgPerItem multiplied by a rounded kg CO2e per kg factor chosen in the spirit of the EPA WARM (Waste Reduction Model) approach, which credits the emissions avoided when a material is recycled, composted or reused instead of landfilled or incinerated: about 0.2 to 1 for low-benefit streams (trash-safe items, food, paint, cooking oil, medication, sharps), 1.5 to 3.2 for metals, textiles, electronics and bulbs, 4 for lithium cells. These factors are rounded estimates, not values looked up item by item in the WARM tables, and real results vary a lot by product, so treat every number as a rough order-of-magnitude estimate for an impact tally, not a measurement. Rules marked divertsFromTrash: false are the ones whose own guidance sends the item to household trash (for example alkaline batteries, dried latex paint, LED bulbs, foam packaging, hangers): tossing such an item keeps nothing out of the trash, so it carries zero impact (no kg, no CO2e) and is not logged; use and give still count with the values above.",
   "rules": [
     {
       "id": "battery_alkaline",
@@ -13,6 +13,7 @@
       "reuseTip": null,
       "kgPerItem": 0.03,
       "co2ePerItem": 0.03,
+      "divertsFromTrash": false,
       "source": "https://www.boston.gov/departments/public-works/recycling-household-electronics"
     },
     {
@@ -44,7 +45,7 @@
       "id": "ewaste_small",
       "name": "Small electronics (phones, tablets, keyboards, printers, power supplies)",
       "kind": "object",
-      "hazard": "Contains batteries, circuit boards and metals that should not go to landfill; some units contain lithium cells.",
+      "hazard": "Contains batteries and circuit boards; some units contain lithium cells. Phones, tablets and computers hold personal data.",
       "guidance": "Boston Zero Waste Day accepts cell phones, computers, tablets, keyboards, printers, microwaves, power supplies and VCR/DVD players (electronics are handled by Good Point Recycling). Monitors and TVs can also be collected curbside by scheduling online. Zero Waste Day is for Boston residents only (photo ID, utility bill or lease) and Boston reserves the right to reject materials that do not meet its regulations. Boston's Zero Waste Directory lists retailers that take items for recycling. Remove personal data before dropping off a phone, tablet or computer.",
       "osmFilter": "[\"amenity\"=\"recycling\"][\"recycling:small_electrical_appliances\"=\"yes\"]",
       "reuseTip": "A working phone, tablet or keyboard can be listed for someone nearby after wiping your data.",
@@ -86,6 +87,7 @@
       "reuseTip": "A working bulb can go in another fixture or be passed on nearby.",
       "kgPerItem": 0.06,
       "co2ePerItem": 0.06,
+      "divertsFromTrash": false,
       "source": "https://franklincountywastedistrict.org/q/226/Lighting--Light-Bulbs"
     },
     {
@@ -98,6 +100,7 @@
       "reuseTip": "MassDEP: paint in good condition can be used for small projects, brought to a paint swap, or donated to a reuse business such as Recolor Paints.",
       "kgPerItem": 2.0,
       "co2ePerItem": 1.0,
+      "divertsFromTrash": false,
       "source": "https://www.mass.gov/info-details/safely-manage-household-hazardous-products"
     },
     {
@@ -173,6 +176,7 @@
       "reuseTip": null,
       "kgPerItem": 0.5,
       "co2ePerItem": 0.15,
+      "divertsFromTrash": false,
       "source": "https://www.cambridgema.gov/Departments/publicworks/fatsoilsgrease"
     },
     {
@@ -366,6 +370,7 @@
       "reuseTip": null,
       "kgPerItem": 0.05,
       "co2ePerItem": 0.01,
+      "divertsFromTrash": false,
       "source": "https://www.boston.gov/departments/public-works/recycling-boston"
     },
     {
@@ -373,11 +378,12 @@
       "name": "Ceramic mugs, dishes and Pyrex",
       "kind": "object",
       "hazard": "Not hazardous.",
-      "guidance": "Boston says no Pyrex, ceramics or window glass in the blue bin, and that broken items belong in the trash while unbroken items should be donated. Boston's free curbside textile pickup also takes dishes, plates, pots and pans, and Goodwill Massachusetts accepts cookware, dishes and mugs in good, usable condition.",
+      "guidance": "Boston says no Pyrex, ceramics or window glass in the blue bin. The same line of Boston's recycling guide (its glass section) adds \"Broken items belong in the trash; donate unbroken items\"; the page does not name dishware, so treat that as the closest Boston guidance rather than a dishware-specific rule. Boston's free curbside textile pickup also takes dishes, plates, pots and pans, and Goodwill Massachusetts accepts cookware, dishes and mugs in good, usable condition.",
       "osmFilter": "",
       "reuseTip": "Unbroken mugs and dishes can be donated or listed for someone nearby.",
       "kgPerItem": 0.4,
       "co2ePerItem": 0.08,
+      "divertsFromTrash": false,
       "source": "https://www.boston.gov/departments/public-works/recycling-boston"
     },
     {
@@ -402,13 +408,14 @@
       "reuseTip": "Furniture that still works can be listed for someone nearby before it goes to the curb.",
       "kgPerItem": 10.0,
       "co2ePerItem": 5.0,
+      "divertsFromTrash": false,
       "source": "https://www.boston.gov/departments/public-works/trash"
     },
     {
       "id": "ewaste_large",
       "name": "Laptops, computer monitors and TVs",
       "kind": "object",
-      "hazard": "Contains circuit boards and metals that should not go to landfill. Laptops hold personal data.",
+      "hazard": "Contains circuit boards and metals. Laptops hold personal data.",
       "guidance": "Boston Zero Waste Day accepts computers and computer monitors and TVs (Boston residents only; photo ID, utility bill or lease). For monitors and TVs, Boston also offers scheduled curbside collection through 311 (televisions and computer monitors must be scheduled). Goodwill Massachusetts takes desktop and laptop computers and monitors through Dell Reconnect but does not accept televisions. Wipe personal data before you hand over a laptop. Boston's Zero Waste Directory lists retailers that recycle electronics.",
       "osmFilter": "[\"amenity\"=\"recycling\"][\"recycling:computers\"=\"yes\"]",
       "nearbyCaveat": "Electronics recycling points near you. Call first: not all take TVs.",
@@ -478,6 +485,7 @@
       "reuseTip": null,
       "kgPerItem": 0.15,
       "co2ePerItem": 0.08,
+      "divertsFromTrash": false,
       "source": "https://www.epa.gov/radtown/americium-ionization-smoke-detectors"
     },
     {
@@ -527,6 +535,7 @@
       "reuseTip": "Hangers in good shape are easy to pass on or keep using.",
       "kgPerItem": 0.05,
       "co2ePerItem": 0.01,
+      "divertsFromTrash": false,
       "source": "https://www.boston.gov/departments/public-works/recycling-boston"
     }
   ]

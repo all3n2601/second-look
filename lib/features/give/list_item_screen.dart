@@ -130,13 +130,14 @@ class _ListItemScreenState extends ConsumerState<ListItemScreen> {
     if (mounted) setState(() => _busy = false);
   }
 
-  /// Back to Give, telling it a listing was saved so it refetches.
+  /// After a saved listing (which also logged the GIVE): go to the Scan tab
+  /// root so the item's other options cannot be logged a second time from
+  /// Result. Without a router (plain Navigator, as in tests) it pops with
+  /// `true` so a Give screen underneath can refetch.
   void _leave(BuildContext context) {
     final router = GoRouter.maybeOf(context);
     if (router == null) {
       Navigator.of(context).maybePop(true);
-    } else if (router.canPop()) {
-      router.pop(true);
     } else {
       router.go('/scan');
     }

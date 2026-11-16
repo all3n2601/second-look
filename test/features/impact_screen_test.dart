@@ -13,6 +13,8 @@ import 'package:second_look/data/diversion_repo.dart';
 import 'package:second_look/data/scan_cache.dart';
 import 'package:second_look/features/give/give_screen.dart';
 import 'package:second_look/features/impact/impact_screen.dart';
+import 'package:second_look/features/scan/camera_gateway.dart';
+import 'package:second_look/features/scan/scan_screen.dart';
 import 'package:second_look/features/toss/toss_screen.dart';
 import 'package:second_look/features/use/use_screen.dart';
 import 'package:second_look/providers.dart';
@@ -52,6 +54,8 @@ DiversionSummary _summary({
 );
 
 List<Override> _base(DiversionRepo repo) => [
+  cameraGatewayProvider.overrideWithValue(FakeCameraGateway()),
+  scanCacheProvider.overrideWithValue(InMemoryScanCache()),
   ruleBookProvider.overrideWith((ref) => loadRuleBook()),
   diversionRepoProvider.overrideWithValue(repo),
   dropOffRepoProvider.overrideWith((ref) => FakeDropOffRepo(const [])),
@@ -532,6 +536,12 @@ void main() {
       router.push('/toss?rule=battery_lithium');
       await tester.pumpAndSettle();
       await tester.tap(find.text('Mark done'));
+      await tester.pumpAndSettle();
+
+      // Mark done lands on the Scan tab root, not back on a Result screen.
+      expect(find.byType(TossScreen), findsNothing);
+      expect(find.byKey(ScanScreen.shutterKey), findsOneWidget);
+      await tester.tap(find.text('Impact'));
       await tester.pumpAndSettle();
 
       expect(find.byKey(const ValueKey('impact-total')), findsOneWidget);

@@ -91,6 +91,45 @@ void main() {
         findsNothing);
   });
 
+  group('Toss block "where" line', () {
+    ScanResult scanOf(String categoryId, ItemKind kind) => ScanResult(
+      itemName: 'Thing',
+      kind: kind,
+      categoryId: categoryId,
+      confidence: 0.9,
+      condition: Condition.poor,
+      daysLeft: null,
+      reusable: false,
+    );
+
+    testWidgets('says "See drop-offs" when the category has a drop-off search',
+        (tester) async {
+      await tester.pumpWidget(_result(ResultArgs(
+          scan: scanOf('battery_lithium', ItemKind.hazardous))));
+      await tester.pumpAndSettle();
+      final block = find.byKey(const ValueKey('result-block'));
+      expect(find.descendant(of: block, matching: find.text('See drop-offs')),
+          findsOneWidget);
+      expect(find.descendant(of: block, matching: find.text('See how')),
+          findsNothing);
+    });
+
+    testWidgets('says "See how" when osmFilter is empty (no drop-off concept)',
+        (tester) async {
+      expect(loadRuleBook().byId('battery_alkaline')!.osmFilter, isEmpty);
+      await tester.pumpWidget(_result(ResultArgs(
+          scan: scanOf('battery_alkaline', ItemKind.object))));
+      await tester.pumpAndSettle();
+      final block = find.byKey(const ValueKey('result-block'));
+      expect(find.descendant(of: block, matching: find.text('Toss')),
+          findsOneWidget);
+      expect(find.descendant(of: block, matching: find.text('See how')),
+          findsOneWidget);
+      expect(find.descendant(of: block, matching: find.text('See drop-offs')),
+          findsNothing);
+    });
+  });
+
   testWidgets('fresh food USE block shows the days bar; none without days_left',
       (tester) async {
     await tester.pumpWidget(_result(const ResultArgs(scan: bananaScan)));

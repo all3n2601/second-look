@@ -19,6 +19,7 @@ class DisposalRule {
     required this.co2ePerItem,
     required this.source,
     this.nearbyCaveat,
+    this.divertsFromTrash = true,
   });
 
   final String id;
@@ -44,6 +45,11 @@ class DisposalRule {
   /// "accepts this item".
   final String? nearbyCaveat;
 
+  /// False when the guidance itself sends the item to household trash (for
+  /// example alkaline batteries). Tossing such an item keeps nothing out of
+  /// the trash, so it counts zero kg and zero CO2e and is not logged.
+  final bool divertsFromTrash;
+
   factory DisposalRule.fromJson(Map<String, dynamic> json) => DisposalRule(
         id: json['id'] as String,
         name: json['name'] as String,
@@ -56,6 +62,7 @@ class DisposalRule {
         co2ePerItem: (json['co2ePerItem'] as num).toDouble(),
         source: json['source'] as String,
         nearbyCaveat: json['nearbyCaveat'] as String?,
+        divertsFromTrash: (json['divertsFromTrash'] as bool?) ?? true,
       );
 }
 

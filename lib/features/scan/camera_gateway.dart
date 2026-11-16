@@ -21,8 +21,9 @@ abstract class CameraGateway {
   void dispose();
 }
 
-/// [CameraGateway] over the `camera` package: back camera, medium resolution,
-/// no audio, JPEG stills.
+/// [CameraGateway] over the `camera` package: back camera, high resolution
+/// preset (the scan is downscaled to 1024 px afterwards, which is also what
+/// the eval harness does), no audio, JPEG stills.
 class CameraPackageGateway implements CameraGateway {
   CameraController? _controller;
 
@@ -70,7 +71,7 @@ class CameraPackageGateway implements CameraGateway {
       );
       controller = CameraController(
         camera,
-        ResolutionPreset.medium,
+        ResolutionPreset.high,
         enableAudio: false,
         imageFormatGroup: ImageFormatGroup.jpeg,
       );
