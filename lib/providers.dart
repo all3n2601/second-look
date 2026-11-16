@@ -9,6 +9,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 
 import 'core/disposal_rules.dart';
+import 'core/models.dart';
+import 'data/diversion_repo.dart';
 import 'data/dropoff_repo.dart';
 import 'data/listing_repo.dart';
 import 'data/photo_picker.dart';
@@ -174,7 +176,30 @@ final photoPickerProvider = Provider<PhotoPicker>(
   (ref) => ImagePickerPhotoPicker(),
 );
 
-// Placeholder: created in Task 12, which will retype it.
-final diversionRepoProvider = Provider<Object>(
-  (ref) => throw UnimplementedError('Task 12'),
+// --- Diversion log ---------------------------------------------------------
+
+/// Local diversion log (source of truth for the Impact screen) with a
+/// best-effort Supabase mirror.
+final diversionRepoProvider = Provider<DiversionRepo>((ref) {
+  final repo = SqfliteDiversionRepo(
+    deviceId: () => ref.read(deviceIdProvider.future),
+    scanCache: ref.watch(scanCacheProvider),
+  );
+  ref.onDispose(repo.close);
+  return repo;
+});
+
+final diversionSummaryProvider = FutureProvider.autoDispose<DiversionSummary>(
+  (ref) => ref.watch(diversionRepoProvider).summary(),
+);
+
+/// Logs one diversion and refreshes the Impact summary. Throws when the local
+/// write fails.
+typedef DiversionLogger = Future<void> Function(Tier tier, DisposalRule rule);
+
+final diversionLoggerProvider = Provider<DiversionLogger>(
+  (ref) => (tier, rule) async {
+    await ref.read(diversionRepoProvider).log(tier: tier, rule: rule);
+    ref.invalidate(diversionSummaryProvider);
+  },
 );

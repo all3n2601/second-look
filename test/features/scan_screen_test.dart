@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:second_look/app.dart';
 import 'package:go_router/go_router.dart';
+import 'package:second_look/data/diversion_repo.dart';
 import 'package:second_look/data/scan_api.dart';
 import 'package:second_look/data/scan_cache.dart';
 import 'package:second_look/features/scan/camera_gateway.dart';
@@ -25,6 +26,7 @@ Widget _app({
       cameraGatewayProvider.overrideWithValue(camera),
       ruleBookProvider.overrideWith((ref) => rules),
       scanCacheProvider.overrideWithValue(cache ?? InMemoryScanCache()),
+      diversionRepoProvider.overrideWithValue(InMemoryDiversionRepo()),
       if (api != null) scanApiProvider.overrideWith((ref) async => api),
     ],
     child: const SecondLookApp(),

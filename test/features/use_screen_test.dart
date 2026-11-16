@@ -9,6 +9,7 @@ import 'package:second_look/app.dart';
 import 'package:second_look/core/models.dart';
 import 'package:second_look/data/scan_api.dart';
 import 'package:second_look/features/use/use_screen.dart';
+import 'package:second_look/data/diversion_repo.dart';
 import 'package:second_look/providers.dart';
 import 'package:second_look/theme/app_theme.dart';
 
@@ -48,6 +49,7 @@ ScanResult _object(String categoryId, {String name = 'Desk lamp'}) => ScanResult
 );
 
 List<Override> _overrides(FakeRecipesApi api) => [
+  diversionRepoProvider.overrideWithValue(InMemoryDiversionRepo()),
   ruleBookProvider.overrideWith((ref) => loadRuleBook()),
   scanApiProvider.overrideWith((ref) async => api),
 ];

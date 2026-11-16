@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'core/models.dart';
 import 'features/give/give_screen.dart';
 import 'features/give/list_item_screen.dart';
+import 'features/impact/impact_screen.dart';
 import 'features/result/result_args.dart';
 import 'features/result/result_screen.dart';
 import 'features/scan/scan_screen.dart';
@@ -37,8 +38,7 @@ GoRouter buildRouter({String initialLocation = '/scan', Object? initialExtra}) {
             routes: [
               GoRoute(
                 path: '/impact',
-                builder: (context, state) =>
-                    const _PlaceholderPage(title: 'Impact'),
+                builder: (context, state) => const ImpactScreen(),
               ),
             ],
           ),

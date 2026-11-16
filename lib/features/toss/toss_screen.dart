@@ -10,6 +10,7 @@ import '../../core/disposal_rules.dart';
 import '../../core/models.dart';
 import '../../providers.dart';
 import '../../theme/tokens.dart';
+import '../shared/log_diversion.dart';
 
 const String kTileUrl = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
 const String kUserAgentPackage = 'edu.northeastern.secondlook';
@@ -86,7 +87,8 @@ class TossScreen extends ConsumerWidget {
 
   final String ruleId;
 
-  /// Called by "Mark done". Task 12 wires the diversion log through this.
+  /// Called by "Mark done". Defaults to logging a TOSS diversion for [ruleId];
+  /// tests inject their own.
   final Future<void> Function()? onDone;
 
   @override
@@ -103,7 +105,9 @@ class TossScreen extends ConsumerWidget {
         if (rule == null) return const _UnknownRule();
         return ScreenFrame(
           title: rule.name,
-          footer: MarkDoneButton(onDone: onDone),
+          footer: MarkDoneButton(
+            onDone: onDone ?? logDiversionFor(ref, Tier.toss, rule.id),
+          ),
           child: _TossBody(rule: rule),
         );
       },

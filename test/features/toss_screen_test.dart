@@ -11,6 +11,7 @@ import 'package:latlong2/latlong.dart';
 import 'package:second_look/app.dart';
 import 'package:second_look/core/models.dart';
 import 'package:second_look/features/toss/toss_screen.dart';
+import 'package:second_look/data/diversion_repo.dart';
 import 'package:second_look/providers.dart';
 import 'package:second_look/theme/app_theme.dart';
 
@@ -53,6 +54,7 @@ class _Harness {
   final bool launchThrows;
 
   List<Override> get overrides => [
+    diversionRepoProvider.overrideWithValue(InMemoryDiversionRepo()),
     ruleBookProvider.overrideWith((ref) => loadRuleBook()),
     dropOffRepoProvider.overrideWith((ref) => repo),
     locationProvider.overrideWith((ref) => location),

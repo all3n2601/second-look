@@ -8,6 +8,7 @@ import '../../data/listing_repo.dart';
 import '../../providers.dart';
 import '../../theme/tokens.dart';
 import '../shared/kind_icon.dart';
+import '../shared/log_diversion.dart';
 import '../toss/toss_screen.dart';
 import 'list_item_screen.dart';
 
@@ -68,22 +69,24 @@ final ButtonStyle _giveButton = FilledButton.styleFrom(
   tapTargetSize: MaterialTapTargetSize.padded,
 );
 
-class GiveScreen extends StatelessWidget {
+class GiveScreen extends ConsumerWidget {
   const GiveScreen({super.key, required this.scan, this.onDone});
 
   final ScanResult scan;
 
-  /// Called by "Mark done" on the food view. Task 12 wires the diversion log
-  /// through this.
+  /// Called by "Mark done" on the food view. Defaults to logging a GIVE
+  /// diversion for [scan]'s category; tests inject their own.
   final Future<void> Function()? onDone;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final food = scan.kind == ItemKind.food;
     return food
         ? ScreenFrame(
             title: 'Give',
-            footer: MarkDoneButton(onDone: onDone),
+            footer: MarkDoneButton(
+              onDone: onDone ?? logDiversionFor(ref, Tier.give, scan.categoryId),
+            ),
             child: _FoodBody(scan: scan),
           )
         : _ObjectGive(scan: scan);

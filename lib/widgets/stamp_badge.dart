@@ -3,7 +3,8 @@ import 'package:flutter/material.dart';
 import '../core/models.dart';
 import '../theme/tokens.dart';
 
-enum StampSize { small, large }
+/// [tiny] is the single-ring variant used on the Impact stamp sheet.
+enum StampSize { tiny, small, large }
 
 /// Rubber-stamp verdict label (USE / GIVE / TOSS), rotated -3 degrees with a
 /// double border. Thunks in from 1.9x on first build; tap replays.
@@ -79,44 +80,53 @@ class _StampBadgeState extends State<StampBadge>
 
   @override
   Widget build(BuildContext context) {
-    final large = widget.size == StampSize.large;
+    final size = widget.size;
+    final large = size == StampSize.large;
+    final tiny = size == StampSize.tiny;
     final color = widget.color ?? Tokens.stampColor(widget.tier);
     final label = widget.tier.name.toUpperCase();
 
-    final double fontSize = large ? 40 : 22;
+    final double fontSize = large ? 40 : (tiny ? 15 : 22);
     final double border = large ? 3 : 2;
     final double outline = large ? 2 : 1.5;
     final double gap = large ? 2 : 1.5;
     final padding = large
         ? const EdgeInsets.fromLTRB(12, 3, 12, 1)
-        : const EdgeInsets.fromLTRB(8, 2, 8, 0);
+        : tiny
+            ? const EdgeInsets.fromLTRB(5, 1, 5, 0)
+            : const EdgeInsets.fromLTRB(8, 2, 8, 0);
 
-    final stamp = Container(
+    final inner = Container(
       decoration: BoxDecoration(
-        border: Border.all(color: color, width: outline),
-        borderRadius: BorderRadius.circular(4 + gap + outline),
+        border: Border.all(color: color, width: border),
+        borderRadius: BorderRadius.circular(4),
       ),
-      padding: EdgeInsets.all(gap),
-      child: Container(
-        decoration: BoxDecoration(
-          border: Border.all(color: color, width: border),
-          borderRadius: BorderRadius.circular(4),
-        ),
-        padding: padding,
-        child: Text(
-          label,
-          style: TextStyle(
-            fontFamily: Tokens.displayFont,
-            fontSize: fontSize,
-            fontWeight: FontWeight.w900,
-            fontVariations: const [FontVariation('wght', 900)],
-            height: 1,
-            letterSpacing: fontSize * 0.05,
-            color: color,
-          ),
+      padding: padding,
+      child: Text(
+        label,
+        style: TextStyle(
+          fontFamily: Tokens.displayFont,
+          fontSize: fontSize,
+          fontWeight: FontWeight.w900,
+          fontVariations: const [FontVariation('wght', 900)],
+          height: 1,
+          letterSpacing: fontSize * 0.05,
+          color: color,
         ),
       ),
     );
+
+    // The tiny stamp drops the outer ring, like the design's `.stamp.xs`.
+    final stamp = tiny
+        ? inner
+        : Container(
+            decoration: BoxDecoration(
+              border: Border.all(color: color, width: outline),
+              borderRadius: BorderRadius.circular(4 + gap + outline),
+            ),
+            padding: EdgeInsets.all(gap),
+            child: inner,
+          );
 
     return Semantics(
       label: label,

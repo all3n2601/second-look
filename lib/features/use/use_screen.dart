@@ -8,6 +8,7 @@ import '../../data/scan_api.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/days_bar.dart';
 import '../../widgets/stamp_badge.dart';
+import '../shared/log_diversion.dart';
 import '../toss/toss_screen.dart' show LoadingRow, MarkDoneButton, ScreenFrame;
 
 const String kNoRecipesTip = 'Cook it, freeze it, or blend it into something.';
@@ -33,14 +34,17 @@ class UseScreen extends ConsumerWidget {
 
   final ScanResult scan;
 
-  /// Called by "Mark done". Task 12 wires the diversion log through this.
+  /// Called by "Mark done". Defaults to logging a USE diversion for
+  /// [scan]'s category; tests inject their own.
   final Future<void> Function()? onDone;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return ScreenFrame(
       title: 'Use',
-      footer: MarkDoneButton(onDone: onDone),
+      footer: MarkDoneButton(
+        onDone: onDone ?? logDiversionFor(ref, Tier.use, scan.categoryId),
+      ),
       child: scan.kind == ItemKind.food
           ? _FoodBody(scan: scan)
           : _ObjectBody(scan: scan),
