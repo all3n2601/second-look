@@ -4,7 +4,9 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:second_look/app.dart';
 import 'package:second_look/core/models.dart';
@@ -40,23 +42,31 @@ class _Harness {
     this.location = _home,
     Object? repoError,
     Completer<void>? gate,
+    this.launchResult = true,
+    this.launchThrows = false,
   }) : repo = FakeDropOffRepo(drops, error: repoError, gate: gate);
 
   final FakeDropOffRepo repo;
   final UserLocation location;
   final List<Uri> launched = [];
+  final bool launchResult;
+  final bool launchThrows;
+
+  List<Override> get overrides => [
+    ruleBookProvider.overrideWith((ref) => loadRuleBook()),
+    dropOffRepoProvider.overrideWith((ref) => repo),
+    locationProvider.overrideWith((ref) => location),
+    tileProviderFactoryProvider.overrideWithValue(BlankTileProvider.new),
+    urlLauncherProvider.overrideWithValue((uri) async {
+      launched.add(uri);
+      if (launchThrows) throw StateError('no handler');
+      return launchResult;
+    }),
+  ];
 
   Widget app(String ruleId, {Future<void> Function()? onDone}) {
     return ProviderScope(
-      overrides: [
-        ruleBookProvider.overrideWith((ref) => loadRuleBook()),
-        dropOffRepoProvider.overrideWith((ref) => repo),
-        locationProvider.overrideWith((ref) => location),
-        tileProviderFactoryProvider.overrideWithValue(BlankTileProvider.new),
-        urlLauncherProvider.overrideWithValue((uri) async {
-          launched.add(uri);
-        }),
-      ],
+      overrides: overrides,
       child: MaterialApp(
         theme: buildTheme(),
         home: TossScreen(ruleId: ruleId, onDone: onDone),
@@ -220,6 +230,17 @@ void main() {
     expect(formatDistance(160), '525 ft');
   });
 
+  test('formatDistance boundaries and bad input', () {
+    expect(formatDistance(0), '0 ft');
+    expect(formatDistance(160), '525 ft'); // just under 0.1 mi (160.93 m)
+    expect(formatDistance(161), '0.1 mi');
+    expect(formatDistance(1609), '1.0 mi');
+    expect(formatDistance(-50), '0 ft');
+    expect(formatDistance(double.nan), '—');
+    expect(formatDistance(double.infinity), '—');
+    expect(formatDistance(double.negativeInfinity), '—');
+  });
+
   testWidgets('subtitle falls back to the source host without an address', (
     tester,
   ) async {
@@ -314,5 +335,292 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(TossScreen), findsOneWidget);
     expect(h.repo.calls.single.key, 'sharps');
+  });
+
+  group('launch failures', () {
+    testWidgets('directions: launcher returning false shows the toast', (
+      tester,
+    ) async {
+      final h = _Harness(drops: [_drop('Spot', 300)], launchResult: false);
+      await _pump(tester, h, 'battery_lithium');
+      await tester.tap(find.text('Directions'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(h.launched, hasLength(1));
+      expect(find.text("Couldn't open that link"), findsOneWidget);
+    });
+
+    testWidgets('directions: launcher throwing shows the toast', (tester) async {
+      final h = _Harness(drops: [_drop('Spot', 300)], launchThrows: true);
+      await _pump(tester, h, 'battery_lithium');
+      await tester.tap(find.text('Directions'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.text("Couldn't open that link"), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('city site: launcher returning false shows the toast', (
+      tester,
+    ) async {
+      final h = _Harness(launchResult: false);
+      await _pump(tester, h, 'paint_oil');
+      await tester.tap(find.text('Open city waste site'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.text("Couldn't open that link"), findsOneWidget);
+    });
+
+    testWidgets('city site: launcher throwing shows the toast', (tester) async {
+      final h = _Harness(launchThrows: true);
+      await _pump(tester, h, 'paint_oil');
+      await tester.tap(find.text('Open city waste site'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.text("Couldn't open that link"), findsOneWidget);
+    });
+
+    testWidgets('successful launch shows no toast', (tester) async {
+      final h = _Harness(drops: [_drop('Spot', 300)]);
+      await _pump(tester, h, 'battery_lithium');
+      await tester.tap(find.text('Directions'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.text("Couldn't open that link"), findsNothing);
+    });
+  });
+
+  group('mark done', () {
+    /// Base -> Underlay -> TossScreen on a plain Navigator.
+    Future<_Harness> pushed(
+      WidgetTester tester, {
+      required Future<void> Function() onDone,
+    }) async {
+      final h = _Harness(drops: [_drop('Spot', 300)]);
+      final navKey = GlobalKey<NavigatorState>();
+      tester.view.physicalSize = const Size(390 * 3, 844 * 3);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(ProviderScope(
+        overrides: h.overrides,
+        child: MaterialApp(
+          navigatorKey: navKey,
+          theme: buildTheme(),
+          home: const Scaffold(body: Text('Base page')),
+        ),
+      ));
+      navKey.currentState!.push(MaterialPageRoute<void>(
+        builder: (_) => const Scaffold(body: Text('Underlay page')),
+      ));
+      await tester.pumpAndSettle();
+      navKey.currentState!.push(MaterialPageRoute<void>(
+        builder: (_) => TossScreen(ruleId: 'battery_lithium', onDone: onDone),
+      ));
+      await tester.pumpAndSettle();
+      return h;
+    }
+
+    testWidgets('pops the pushed route after a successful done', (
+      tester,
+    ) async {
+      await pushed(tester, onDone: () async {});
+      await tester.tap(find.text('Mark done'));
+      await tester.pumpAndSettle();
+      expect(find.byType(TossScreen), findsNothing);
+      expect(find.text('Underlay page'), findsOneWidget);
+      expect(find.text('Marked done'), findsOneWidget);
+    });
+
+    testWidgets('Back while onDone runs does not pop the screen underneath', (
+      tester,
+    ) async {
+      final gate = Completer<void>();
+      await pushed(tester, onDone: () => gate.future);
+      await tester.tap(find.text('Mark done'));
+      await tester.pump();
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+      expect(find.text('Underlay page'), findsOneWidget);
+
+      gate.complete();
+      await tester.pumpAndSettle();
+      expect(find.text('Underlay page'), findsOneWidget);
+      expect(find.text('Base page'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('onDone throwing: error toast, no pop, button re-enabled', (
+      tester,
+    ) async {
+      var calls = 0;
+      await pushed(tester, onDone: () async {
+        calls++;
+        throw StateError('db down');
+      });
+      await tester.tap(find.text('Mark done'));
+      await tester.pumpAndSettle();
+      expect(find.text("Couldn't save that. Try again."), findsOneWidget);
+      expect(find.text('Marked done'), findsNothing);
+      expect(find.byType(TossScreen), findsOneWidget);
+      final button = tester.widget<FilledButton>(
+        find.widgetWithText(FilledButton, 'Mark done'),
+      );
+      expect(button.onPressed, isNotNull);
+
+      await tester.tap(find.text('Mark done'));
+      await tester.pumpAndSettle();
+      expect(calls, 2);
+    });
+
+    testWidgets('double tap calls onDone once', (tester) async {
+      final gate = Completer<void>();
+      var calls = 0;
+      final h = _Harness(drops: [_drop('Spot', 300)]);
+      await _pump(tester, h, 'battery_lithium', onDone: () {
+        calls++;
+        return gate.future;
+      });
+      await tester.tap(find.text('Mark done'));
+      await tester.pump();
+      await tester.tap(find.text('Mark done'), warnIfMissed: false);
+      await tester.pump();
+      expect(calls, 1);
+      expect(
+        tester
+            .widget<FilledButton>(find.widgetWithText(FilledButton, 'Mark done'))
+            .onPressed,
+        isNull,
+      );
+      gate.complete();
+      await tester.pumpAndSettle();
+      expect(calls, 1);
+    });
+  });
+
+  group('back navigation (go_router)', () {
+    Future<GoRouter> routed(
+      WidgetTester tester,
+      _Harness h, {
+      required String initial,
+    }) async {
+      final router = GoRouter(
+        initialLocation: initial,
+        routes: [
+          GoRoute(
+            path: '/scan',
+            builder: (_, _) => const Scaffold(body: Text('Scan page')),
+          ),
+          GoRoute(
+            path: '/toss',
+            builder: (_, state) => TossScreen(
+              ruleId: state.uri.queryParameters['rule'] ?? '',
+              onDone: () async {},
+            ),
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+      tester.view.physicalSize = const Size(390 * 3, 844 * 3);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(ProviderScope(
+        overrides: h.overrides,
+        child: MaterialApp.router(theme: buildTheme(), routerConfig: router),
+      ));
+      await tester.pumpAndSettle();
+      return router;
+    }
+
+    testWidgets('Back with no history goes to /scan', (tester) async {
+      final h = _Harness(drops: [_drop('Spot', 300)]);
+      await routed(tester, h, initial: '/toss?rule=battery_lithium');
+      expect(find.byType(TossScreen), findsOneWidget);
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+      expect(find.text('Scan page'), findsOneWidget);
+      expect(find.byType(TossScreen), findsNothing);
+    });
+
+    testWidgets('Back with history pops', (tester) async {
+      final h = _Harness(drops: [_drop('Spot', 300)]);
+      final router = await routed(tester, h, initial: '/scan');
+      router.push('/toss?rule=battery_lithium');
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+      expect(find.text('Scan page'), findsOneWidget);
+      expect(router.canPop(), isFalse);
+    });
+
+    testWidgets('Mark done with no history goes to /scan', (tester) async {
+      final h = _Harness(drops: [_drop('Spot', 300)]);
+      await routed(tester, h, initial: '/toss?rule=battery_lithium');
+      await tester.tap(find.text('Mark done'));
+      await tester.pumpAndSettle();
+      expect(find.text('Scan page'), findsOneWidget);
+    });
+  });
+
+  testWidgets('directions button is labelled with the place name and the map '
+      'is decorative', (tester) async {
+    final handle = tester.ensureSemantics();
+    final h = _Harness(drops: [_drop('Best Buy', 300), _drop('City site', 900)]);
+    await _pump(tester, h, 'battery_lithium');
+    final labels = [
+      for (var i = 0; i < 2; i++)
+        tester
+            .getSemantics(
+              find.ancestor(
+                of: find.text('Directions').at(i),
+                matching: find.byType(OutlinedButton),
+              ),
+            )
+            .label,
+    ];
+    expect(labels, ['Directions to Best Buy', 'Directions to City site']);
+    final exclude = tester.widget<ExcludeSemantics>(
+      find
+          .ancestor(
+            of: find.byType(FlutterMap),
+            matching: find.byType(ExcludeSemantics),
+          )
+          .first,
+    );
+    expect(exclude.excluding, isTrue);
+    // Still tappable through the labelled wrapper.
+    await tester.tap(find.text('Directions').first);
+    await tester.pump();
+    expect(h.launched, hasLength(1));
+    handle.dispose();
+  });
+
+  testWidgets('drop-off at the exact user position renders the map without '
+      'error', (tester) async {
+    final h = _Harness(drops: [
+      _drop('Right here', 0,
+          lat: _home.point.latitude, lng: _home.point.longitude),
+    ]);
+    await _pump(tester, h, 'battery_lithium');
+    expect(tester.takeException(), isNull);
+    expect(find.byType(FlutterMap), findsOneWidget);
+    expect(find.text('Right here'), findsOneWidget);
+    expect(find.text('0 ft'), findsOneWidget);
+  });
+
+  testWidgets('nearbyCaveat also shows in the empty and error states', (
+    tester,
+  ) async {
+    final caveat = loadRuleBook().byId('sharps')!.nearbyCaveat!;
+    await _pump(tester, _Harness(), 'sharps');
+    expect(find.text(caveat), findsOneWidget);
+    expect(find.text('No drop-off found nearby'), findsOneWidget);
+
+    await _pump(tester, _Harness(repoError: StateError('boom')), 'sharps');
+    expect(find.text(caveat), findsOneWidget);
+    expect(find.text('No drop-off found nearby'), findsOneWidget);
+
+    // A rule without a caveat shows none in the empty state.
+    await _pump(tester, _Harness(), 'paint_oil');
+    expect(find.byKey(const ValueKey('toss-caveat')), findsNothing);
   });
 }

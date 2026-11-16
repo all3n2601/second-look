@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -23,8 +24,9 @@ final tileProviderFactoryProvider = Provider<TileProvider Function()>(
       () => NetworkTileProvider(),
 );
 
-/// Opens a URL outside the app. Tests override this to record the Uri.
-final urlLauncherProvider = Provider<Future<void> Function(Uri)>(
+/// Opens a URL outside the app; true when it was handed off, false when the
+/// platform could not open it. Tests override this to record the Uri.
+final urlLauncherProvider = Provider<Future<bool> Function(Uri)>(
   (ref) =>
       (uri) => launchUrl(uri, mode: LaunchMode.externalApplication),
 );
@@ -42,8 +44,11 @@ Uri directionsUri(double lat, double lng) {
 const double _metersPerMile = 1609.344;
 const double _feetPerMeter = 3.28084;
 
-/// "0.4 mi", or whole feet under a tenth of a mile.
+/// "0.4 mi", or whole feet under a tenth of a mile. Negative input is clamped
+/// to zero ("0 ft"); NaN or infinity (no usable distance) gives "—".
 String formatDistance(double meters) {
+  if (!meters.isFinite) return '—';
+  if (meters < 0) meters = 0;
   final miles = meters / _metersPerMile;
   if (miles < 0.1) return '${(meters * _feetPerMeter).round()} ft';
   return '${miles.toStringAsFixed(1)} mi';
@@ -106,6 +111,20 @@ class TossScreen extends ConsumerWidget {
   }
 }
 
+/// Leaves the screen like Result does: pop when there is history, otherwise go
+/// to the scan tab. Without a router (plain Navigator, as in tests) it pops the
+/// current route if it can.
+void leaveToss(BuildContext context) {
+  final router = GoRouter.maybeOf(context);
+  if (router == null) {
+    Navigator.of(context).maybePop();
+  } else if (router.canPop()) {
+    router.pop();
+  } else {
+    router.go('/scan');
+  }
+}
+
 /// Scaffold with the shared back bar, optional sticky [footer].
 class _Frame extends StatelessWidget {
   const _Frame({required this.title, required this.child, this.footer});
@@ -117,7 +136,17 @@ class _Frame extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      // As bottomNavigationBar so toasts appear above it, not over the button.
+      bottomNavigationBar: footer == null
+          ? null
+          : SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(18, 8, 18, 14),
+                child: footer,
+              ),
+            ),
       body: SafeArea(
+        bottom: footer == null,
         child: Column(
           children: [
             SizedBox(
@@ -132,7 +161,7 @@ class _Frame extends StatelessWidget {
                       minHeight: 48,
                     ),
                     icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
-                    onPressed: () => Navigator.of(context).maybePop(),
+                    onPressed: () => leaveToss(context),
                   ),
                   const SizedBox(width: 2),
                   Expanded(
@@ -148,11 +177,6 @@ class _Frame extends StatelessWidget {
               ),
             ),
             Expanded(child: child),
-            if (footer != null)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(18, 8, 18, 14),
-                child: footer,
-              ),
           ],
         ),
       ),
@@ -197,7 +221,6 @@ class _MarkDoneButtonState extends State<_MarkDoneButton> {
     if (_busy) return;
     setState(() => _busy = true);
     final messenger = ScaffoldMessenger.of(context);
-    final navigator = Navigator.of(context);
     String message = 'Marked done';
     var ok = true;
     try {
@@ -209,9 +232,10 @@ class _MarkDoneButtonState extends State<_MarkDoneButton> {
     messenger
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(message)));
-    if (ok) {
-      await navigator.maybePop();
-    }
+    // The user may have left (Back) while onDone ran: then there is nothing
+    // to pop, and popping would remove the screen underneath.
+    if (!mounted) return;
+    if (ok) leaveToss(context);
     if (mounted) setState(() => _busy = false);
   }
 
@@ -254,7 +278,7 @@ class _TossBody extends ConsumerWidget {
         const SizedBox(height: 12),
         ...places.when(
           loading: () => const [_LoadingRow()],
-          error: (_, _) => [_EmptyCard(rule: rule)],
+          error: (_, _) => [_EmptyBlock(rule: rule)],
           data: (data) => [
             if (data.location.isFallback) ...[
               const _Banner(
@@ -263,9 +287,15 @@ class _TossBody extends ConsumerWidget {
               const SizedBox(height: 10),
             ],
             if (data.dropOffs.isEmpty)
-              _EmptyCard(rule: rule)
+              _EmptyBlock(rule: rule)
             else ...[
-              _TossMap(location: data.location, dropOffs: data.dropOffs),
+              ExcludeSemantics(
+                // Decorative: the list below carries the same information.
+                child: _TossMap(
+                  location: data.location,
+                  dropOffs: data.dropOffs,
+                ),
+              ),
               const SizedBox(height: 10),
               if (rule.nearbyCaveat != null) ...[
                 _Banner(
@@ -363,12 +393,42 @@ class _Banner extends StatelessWidget {
 
 Future<void> _launch(WidgetRef ref, BuildContext context, Uri uri) async {
   final messenger = ScaffoldMessenger.of(context);
+  var opened = false;
   try {
-    await ref.read(urlLauncherProvider)(uri);
+    opened = await ref.read(urlLauncherProvider)(uri);
   } catch (_) {
+    opened = false;
+  }
+  if (!opened) {
     messenger
       ..hideCurrentSnackBar()
       ..showSnackBar(const SnackBar(content: Text("Couldn't open that link")));
+  }
+}
+
+/// Empty / error state: the rule's caveat (it still applies when searching
+/// the city site by hand) above the "nothing nearby" card. The caveat wraps
+/// rather than truncating so no text is hidden.
+class _EmptyBlock extends StatelessWidget {
+  const _EmptyBlock({required this.rule});
+
+  final DisposalRule rule;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (rule.nearbyCaveat != null) ...[
+          _Banner(
+            key: const ValueKey('toss-caveat'),
+            text: rule.nearbyCaveat!,
+          ),
+          const SizedBox(height: 10),
+        ],
+        _EmptyCard(rule: rule),
+      ],
+    );
   }
 }
 
@@ -439,6 +499,9 @@ class _DropOffRow extends ConsumerWidget {
     return host.isNotEmpty ? host : dropOff.source;
   }
 
+  VoidCallback _open(WidgetRef ref, BuildContext context) => () =>
+      _launch(ref, context, directionsUri(dropOff.lat, dropOff.lng));
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
@@ -481,14 +544,17 @@ class _DropOffRow extends ConsumerWidget {
             ),
           ),
           const SizedBox(width: 8),
-          OutlinedButton(
-            style: _smallButton,
-            onPressed: () => _launch(
-              ref,
-              context,
-              directionsUri(dropOff.lat, dropOff.lng),
+          Semantics(
+            container: true,
+            label: 'Directions to ${dropOff.name}',
+            button: true,
+            excludeSemantics: true,
+            onTap: _open(ref, context),
+            child: OutlinedButton(
+              style: _smallButton,
+              onPressed: _open(ref, context),
+              child: const Text('Directions'),
             ),
-            child: const Text('Directions'),
           ),
         ],
       ),
