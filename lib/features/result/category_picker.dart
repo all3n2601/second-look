@@ -18,7 +18,7 @@ bool ruleMatches(DisposalRule rule, String query) {
 const _groups = <(ItemKind, String)>[
   (ItemKind.hazardous, 'Hazardous'),
   (ItemKind.food, 'Food'),
-  (ItemKind.object, 'Objects'),
+  (ItemKind.object, 'Household items'),
 ];
 
 Color _kindColor(ItemKind kind) => switch (kind) {

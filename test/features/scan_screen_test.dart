@@ -75,7 +75,7 @@ void main() {
     expect(camera.captures, 1);
     expect(api.calls, 1);
     expect(find.text('Identifying…'), findsOneWidget);
-    expect(find.text('Usually takes about 3 seconds. Times out after 8.'),
+    expect(find.text('This can take a few seconds. Times out after 8.'),
         findsOneWidget);
     expect(find.byKey(ScanScreen.progressKey), findsOneWidget);
 

@@ -59,6 +59,12 @@ Deno.test("rejects non-integer days_left", () => {
   assertEquals(validateScan({ ...valid, days_left: 0 }, known)?.days_left, 0);
 });
 
+Deno.test("days_left above 365 is off-contract (matches recipes): null", () => {
+  assertEquals(validateScan({ ...valid, kind: "food", days_left: 365 }, known)?.days_left, 365);
+  assertEquals(validateScan({ ...valid, kind: "food", days_left: 366 }, known), null);
+  assertEquals(validateScan({ ...valid, kind: "food", days_left: 1e9 }, known), null);
+});
+
 const kinds = new Map([
   ["battery_alkaline", "object"],
   ["battery_lithium", "hazardous"],

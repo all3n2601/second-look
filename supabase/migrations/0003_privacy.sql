@@ -3,8 +3,9 @@
 -- 1. device_id is no longer readable by clients. The anon key ships inside the
 --    app, so anyone holding it could otherwise read every lister's device id
 --    from `listings` (and match it against claims or diversions).
--- 2. listings.photo_url can only point into this project's listing-photos
---    bucket (or be empty), so the board cannot be used to host links elsewhere.
+-- 2. listings.photo_url can only point into a Supabase project's listing-photos
+--    bucket (or be empty), so the board cannot be used to point viewers'
+--    image loads at an arbitrary host.
 --
 -- Clients keep exactly what the app uses: insert a listing (returning its id),
 -- read the non-sensitive columns of open listings, and call the nearby_listings
@@ -37,8 +38,15 @@ comment on policy listings_select_open on public.listings is
   '(device_id is not readable; see 0003).';
 
 -- listings_insert, tightened: same checks as 0001 plus photo_url must be empty
--- or an https URL into the listing-photos bucket (no project URL needed), and
--- stay under 500 characters.
+-- or match an anchored pattern: https, a *.supabase.co project host (project
+-- refs are 20 lowercase letters and digits), the public listing-photos path,
+-- then only letters, digits, dot, underscore, slash and hyphen. That rules out
+-- other hosts, userinfo (@), ports, query strings, fragments, spaces and
+-- percent-encoding; '..' segments are rejected separately. It still permits
+-- another Supabase project's host. To pin it to this project, replace
+-- `[a-z0-9]{20}` below with the exact project ref before `supabase db push`
+-- (see supabase/README.md). The app's own uploads (getPublicUrl) have exactly
+-- this shape; test/data/listing_photo_url_test.dart runs this pattern.
 drop policy if exists listings_insert on public.listings;
 create policy listings_insert on public.listings
   for insert to anon, authenticated
@@ -52,11 +60,12 @@ create policy listings_insert on public.listings
       photo_url is null
       or (
         length(photo_url) <= 500
-        and photo_url like 'https://%/storage/v1/object/public/listing-photos/%'
+        and photo_url ~ '^https://[a-z0-9]{20}\.supabase\.co/storage/v1/object/public/listing-photos/[A-Za-z0-9._/-]+$'
+        and photo_url !~ '\.\.'
       )
     )
   );
 comment on policy listings_insert on public.listings is
   'Clients may add an open, non-demo listing with valid coordinates, a title '
-  'up to 120 characters and a photo_url that is null or an https URL into the '
-  'listing-photos bucket.';
+  'up to 120 characters and a photo_url that is null or an https URL into a '
+  'Supabase project''s listing-photos bucket (anchored pattern).';

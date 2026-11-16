@@ -142,20 +142,35 @@ class ScanApi {
           : _unrecognized;
     }
 
-    final ScanResult result;
+    final ScanResult parsed;
     try {
       final decoded = jsonDecode(utf8.decode(response.bodyBytes));
       if (decoded is! Map<String, dynamic>) return _unrecognized;
-      result = ScanResult.fromJson(decoded);
+      parsed = ScanResult.fromJson(decoded);
     } catch (_) {
       return _unrecognized;
     }
 
-    if (result.kind == ItemKind.unknown ||
-        result.confidence < kMinConfidence ||
-        _rules.byId(result.categoryId) == null) {
+    final rule = _rules.byId(parsed.categoryId);
+    if (parsed.kind == ItemKind.unknown ||
+        parsed.confidence < kMinConfidence ||
+        rule == null) {
       return _unrecognized;
     }
+
+    // The model may return a valid category with an empty item name: show and
+    // list the category's own name instead of a blank tag.
+    final result = parsed.itemName.trim().isEmpty
+        ? ScanResult(
+            itemName: rule.name,
+            kind: parsed.kind,
+            categoryId: parsed.categoryId,
+            confidence: parsed.confidence,
+            condition: parsed.condition,
+            daysLeft: parsed.daysLeft,
+            reusable: parsed.reusable,
+          )
+        : parsed;
 
     try {
       await _cache.put(hash, result);

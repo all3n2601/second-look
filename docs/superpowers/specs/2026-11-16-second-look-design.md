@@ -99,7 +99,7 @@ Low confidence or `unknown` → manual category picker. Never guess silently.
 3. **TOSS detail** — rules text + map of nearest valid drop-offs + directions handoff.
 4. **GIVE** — nearby listings for this category, or "list it" (photo, title, auto-filled category).
 5. **USE** — food: days left, 2–3 recipes; objects: repair/reuse tip.
-6. **Impact** — items diverted by tier, kg, CO2e, streak. This is the demo's closing shot.
+6. **Impact** — items diverted by tier, kg, CO2e, and a stamp sheet of what was done. This is the demo's closing shot.
 
 ## Success measure (for the Theme paragraph)
 

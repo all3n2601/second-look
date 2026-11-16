@@ -34,6 +34,10 @@ Full details and the "what was and was not tested locally" notes are in
    tool/sync_rules.sh                 # copy the rules table next to the functions
    supabase db push                   # migrations 0001_init, 0002_nearby and 0003_privacy
    ```
+   Optional, recommended before `supabase db push`: pin the listing photo URL pattern to
+   your project. In `supabase/migrations/0003_privacy.sql` replace `[a-z0-9]{20}` with
+   your exact project ref (the part of `https://<ref>.supabase.co` before the first dot).
+   Without that edit the pattern still allows any `*.supabase.co` project's bucket.
 3. Seed the 25 demo listings: open the dashboard SQL editor and run
    `supabase/seed.sql` (or `psql "<DB connection string>" -f supabase/seed.sql`).
 4. Set the model key yourself (never paste it into a file or a chat) and deploy both
@@ -237,10 +241,6 @@ submission after saving and confirm it shows as submitted, not draft.
 - **Seed expiry.** The Boston Zero Waste Day entry expires 2026-11-21, so it disappears
   from the Toss list after that; the retailer drop-offs remain. Add or refresh dated
   entries before recording if you want a dated event on screen.
-- **`days_left` bound.** `recipes` rejects `days_left` outside 0 to 365 with a 400;
-  `identify` only requires a non-negative integer, so an absurd value from the model
-  would make the app show the plain tip instead of recipes. Harmless for the demo; cap
-  it in `identify` if you want it tidy.
 - **App icon.** The icon is generated from `assets/icon/icon.png` (art in
   `tool/icon/*.svg`); replace those files and run `dart run flutter_launcher_icons` if
   you want a different mark. Check it once on a device. After running the generator,

@@ -121,6 +121,24 @@ void main() {
     expect(sent['image_base64'], isA<String>());
   });
 
+  test('an empty or blank item_name falls back to the rule name', () async {
+    final ruleName = rules.byId('battery_alkaline')!.name;
+    for (final blank in ['', '   ']) {
+      cache = InMemoryScanCache();
+      stubResponse(body(name: blank));
+      final out = await api().identify(jpeg);
+      expect(out.result?.itemName, ruleName, reason: 'name "$blank"');
+      // The cached copy carries the fallback too.
+      final cached = await cache.recent(limit: 1);
+      expect(cached.single.itemName, ruleName);
+    }
+  });
+
+  test('a real item_name is kept', () async {
+    stubResponse(body(name: 'Duracell AA'));
+    expect((await api().identify(jpeg)).result?.itemName, 'Duracell AA');
+  });
+
   test('confidence below 0.6 yields failure unrecognized', () async {
     stubResponse(body(confidence: 0.59));
     final out = await api().identify(jpeg);

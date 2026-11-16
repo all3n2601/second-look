@@ -20,6 +20,9 @@ const CONDITIONS: readonly string[] = ["good", "fair", "poor", "n/a"];
 
 export const MAX_ITEM_NAME = 80;
 
+/** Same bound as the recipes function: a larger value is off-contract. */
+export const MAX_DAYS_LEFT = 365;
+
 /**
  * `knownIds` is either a plain Set of valid category ids, or (as index.ts passes)
  * a Map of category id -> rule kind. With a Map, the model's `kind` must equal
@@ -46,7 +49,9 @@ export function validateScan(
   if (r.confidence < 0 || r.confidence > 1) return null;
   if (typeof r.condition !== "string" || !CONDITIONS.includes(r.condition)) return null;
   if (r.days_left !== null) {
-    if (typeof r.days_left !== "number" || !Number.isInteger(r.days_left) || r.days_left < 0) return null;
+    if (typeof r.days_left !== "number" || !Number.isInteger(r.days_left) || r.days_left < 0 || r.days_left > MAX_DAYS_LEFT) {
+      return null;
+    }
   }
   if (typeof r.reusable !== "boolean") return null;
 

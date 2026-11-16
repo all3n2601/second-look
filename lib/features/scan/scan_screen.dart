@@ -442,7 +442,7 @@ class _BottomPanel extends ConsumerWidget {
             _Progress(reducedMotion: reducedMotion),
             const SizedBox(height: 12),
             const Text(
-              'Usually takes about 3 seconds. Times out after 8.',
+              'This can take a few seconds. Times out after 8.',
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontFamily: Tokens.bodyFont,

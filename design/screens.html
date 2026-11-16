@@ -311,7 +311,7 @@ h5{font-size:22px;font-weight:700;line-height:1.2}
             <div class="item"><svg><use href="#p-cells"/></svg></div>
             <div class="cam-bottom">
               <div class="prog"><i></i></div>
-              <div class="state" style="color:#8E9A94;text-align:center">Usually takes about 3 seconds. Times out after 8.</div>
+              <div class="state" style="color:#8E9A94;text-align:center">This can take a few seconds. Times out after 8.</div>
               <div class="shutter" style="opacity:.35"><i></i></div>
             </div>
           </div>
@@ -399,9 +399,12 @@ h5{font-size:22px;font-weight:700;line-height:1.2}
             <div class="groupH">Hazardous</div>
             <div class="rows">
               <div class="row toss"><div class="t"><b>Batteries, lithium-ion</b></div><svg><use href="#i-chev"/></svg></div>
-              <div class="row toss"><div class="t"><b>Batteries, alkaline</b></div><svg><use href="#i-chev"/></svg></div>
               <div class="row toss"><div class="t"><b>Bulbs, CFL</b></div><svg><use href="#i-chev"/></svg></div>
-              <div class="row toss"><div class="t"><b>Paint, latex</b></div><svg><use href="#i-chev"/></svg></div>
+            </div>
+            <div class="groupH">Household items</div>
+            <div class="rows">
+              <div class="row give"><div class="t"><b>Batteries, alkaline</b></div><svg><use href="#i-chev"/></svg></div>
+              <div class="row give"><div class="t"><b>Paint, latex</b></div><svg><use href="#i-chev"/></svg></div>
             </div>
             <div class="groupH">Food</div>
             <div class="rows">
@@ -457,10 +460,10 @@ h5{font-size:22px;font-weight:700;line-height:1.2}
       <figure>
         <div class="phone">
           <div class="status"><span>9:41</span><i><svg><use href="#i-signal"/></svg><svg style="width:22px"><use href="#i-batt"/></svg></i></div>
-          <div class="appbar"><button aria-label="Back"><svg width="22" height="22"><use href="#i-back"/></svg></button><h4>Paint, latex</h4></div>
+          <div class="appbar"><button aria-label="Back"><svg width="22" height="22"><use href="#i-back"/></svg></button><h4>Paint, oil-based</h4></div>
           <div class="body" style="gap:12px">
             <div style="display:flex;gap:8px;align-items:center"><span class="chip haz">Hazardous</span></div>
-            <p style="font-size:15px">Dry out small amounts with cat litter, then follow the city's household hazardous waste rules.</p>
+            <p style="font-size:15px">Oil-based paint must go to a household hazardous waste collection, such as Boston Zero Waste Day.</p>
             <div class="center" style="background:var(--card);border-radius:6px;padding:24px 20px;flex:none">
               <svg><use href="#i-pin"/></svg>
               <h5>No drop-off found nearby</h5>
@@ -471,6 +474,18 @@ h5{font-size:22px;font-weight:700;line-height:1.2}
           </div>
         </div>
         <figcaption><b>Toss, nothing nearby</b>Shown when both the live query and the seed file are empty. Never an empty map.</figcaption>
+      </figure>
+
+      <figure>
+        <div class="phone">
+          <div class="status"><span>9:41</span><i><svg><use href="#i-signal"/></svg><svg style="width:22px"><use href="#i-batt"/></svg></i></div>
+          <div class="appbar"><button aria-label="Back"><svg width="22" height="22"><use href="#i-back"/></svg></button><h4>Batteries, alkaline</h4></div>
+          <div class="body" style="gap:12px">
+            <p style="font-size:15px">Boston Public Works says standard alkaline batteries (AAA, AA, C, D and 9V) are not hazardous and asks residents to place them in their regular trash.</p>
+            <div class="sticky"><div class="btn">Got it</div></div>
+          </div>
+        </div>
+        <figcaption><b>Toss, trash-bound</b>When the rule itself sends the item to household trash, or the category has no drop-off concept: no places section (no map, no empty card). Trash-bound items carry no impact and nothing is logged, so the button reads "Got it" with no toast.</figcaption>
       </figure>
 
     </div>

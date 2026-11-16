@@ -74,7 +74,7 @@ void main() {
     await tester.pumpWidget(_host(real, (_) {}));
     expect(find.text('Hazardous'), findsOneWidget);
     expect(find.text('Food'), findsOneWidget);
-    expect(find.text('Objects'), findsOneWidget);
+    expect(find.text('Household items'), findsOneWidget);
 
     // "batter" matches hazardous and object rules but no food.
     await tester.enterText(
@@ -83,7 +83,7 @@ void main() {
     );
     await tester.pump();
     expect(find.text('Hazardous'), findsOneWidget);
-    expect(find.text('Objects'), findsOneWidget);
+    expect(find.text('Household items'), findsOneWidget);
     expect(find.text('Food'), findsNothing);
     expect(_row('battery_alkaline'), findsOneWidget);
     expect(_row('battery_lithium'), findsOneWidget);
@@ -97,7 +97,7 @@ void main() {
     await tester.pump();
     expect(find.text('Food'), findsOneWidget);
     expect(find.text('Hazardous'), findsNothing);
-    expect(find.text('Objects'), findsNothing);
+    expect(find.text('Household items'), findsNothing);
   });
 
   testWidgets('words match in any order', (tester) async {
@@ -141,10 +141,10 @@ void main() {
     await tester.pumpWidget(_host(rules, (_) {}));
     expect(find.text('Hazardous'), findsNothing);
     expect(find.text('Food'), findsOneWidget);
-    expect(find.text('Objects'), findsOneWidget);
+    expect(find.text('Household items'), findsOneWidget);
     expect(
       tester.getTopLeft(find.text('Food')).dy,
-      lessThan(tester.getTopLeft(find.text('Objects')).dy),
+      lessThan(tester.getTopLeft(find.text('Household items')).dy),
     );
   });
 
