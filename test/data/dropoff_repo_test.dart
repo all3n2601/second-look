@@ -375,15 +375,16 @@ void main() {
         File('assets/seed/dropoffs_boston.json').readAsStringSync(),
       ) as List).cast<Map<String, dynamic>>();
       expect(drops.length, greaterThanOrEqualTo(10));
-      final cats = drops.expand((e) => (e['categories'] as List)).toSet();
+      // Only entries with no validUntil count: if the sole entry providing a
+      // category were an expiring one, this test would fail. paint_oil is
+      // deliberately not required (only the dated Zero Waste Day offers it).
+      final cats = drops
+          .where((e) => !e.containsKey('validUntil'))
+          .expand((e) => (e['categories'] as List))
+          .toSet();
       expect(
         cats,
-        containsAll([
-          'battery_lithium',
-          'bulb_cfl',
-          'paint_oil',
-          'ewaste_small',
-        ]),
+        containsAll(['battery_lithium', 'bulb_cfl', 'ewaste_small']),
       );
     });
   });
