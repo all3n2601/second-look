@@ -17,8 +17,9 @@ Built solo for Arbiter Hacks V1, Theme Track: Rethinking Waste. A Flutter app
    - Hazardous item (lithium battery, paint, CFL bulb, vape, sharps, propane,
      medication, aerosol, mercury thermometer and so on): **Toss only.** Use and
      Give are suppressed.
-   - Food with days left: **Use** first (a few recipes), then **Give** (nearest
-     pantry), then Toss. Food that is already past its date goes straight to Toss.
+   - Food with at least 1 day left: **Use** first (a few recipes), then **Give** (nearest
+     pantry), then Toss. With 0 or unknown days left only Use and Toss are offered,
+     and food already past its date goes straight to Toss.
    - A reusable object in good or fair condition: **Give** (list it for a
      neighbor), plus a **Use** reuse tip where the category has one, then Toss.
    - Low confidence or unknown: the manual category picker. The app never guesses
@@ -29,8 +30,13 @@ Built solo for Arbiter Hacks V1, Theme Track: Rethinking Waste. A Flutter app
    your own item.
 4. **Log.** "Mark done" records the diversion on the device. The Impact screen
    shows items diverted per tier, kilograms kept out of the trash, a CO2e
-   estimate and, for hazardous items, how many scanned ones were sent to a
-   drop-off.
+   estimate and, for hazardous items, "X of Y hazardous items scanned went to a
+   drop-off". Y is the number of distinct scanned images (one per image hash
+   in the local scan cache) that the model identified as hazardous with enough
+   confidence to act on. Manual picks are not scans, and a retake (a slightly
+   different photo is a new image) raises Y, so retakes can inflate it. When
+   more hazardous items were sent than scanned, the screen shows a plain count
+   instead of the "of Y" form.
 
 ## Architecture
 

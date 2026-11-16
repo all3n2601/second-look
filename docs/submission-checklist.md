@@ -105,9 +105,11 @@ Do not edit the numbers. Commit the file and, if you like, `tool/eval/labels.jso
 fix them, run `tool/sync_rules.sh`, redeploy `identify`, re-run the eval and commit the
 newer results. Keep the weak spots in the file.
 
-## 5. Fill in the writeup
+## 5. Fill in the writeup (twice: now, and again after step 9)
 
-Open `docs/devpost-writeup.md`. The "Fill in before submitting" list at the top names
+Fill P1 to P7 and P10 now. P8 (repo URL) and P9 (video URL) do not exist until steps 9
+and 7, so come back to the writeup after step 9, fill them, and run the check below
+again. Open `docs/devpost-writeup.md`. The "Fill in before submitting" list at the top names
 every `[PENDING: ...]` marker and where its value comes from:
 
 | Marker | Value | Source |
@@ -123,9 +125,17 @@ every `[PENDING: ...]` marker and where its value comes from:
 | P9 | demo video URL | after step 7 |
 | P10 | real hand-off test, optional | your own notes; delete if none |
 
-Check nothing is left: `grep -n "PENDING" docs/devpost-writeup.md docs/demo-script.md`
-must print nothing. Also fill the three `[PENDING]` markers in the 1:55 narration of
-`docs/demo-script.md`.
+Also fill the three placeholders in the 1:55 narration of `docs/demo-script.md`.
+
+Check nothing is left (the file's own instructions no longer contain the literal
+marker text, so only real markers match):
+
+```sh
+grep -nE "\[PENDING[:]" docs/demo-script.md docs/devpost-writeup.md
+```
+
+It must print nothing. Then delete the "Fill in before submitting" section from the text
+you paste into Devpost.
 
 ## 6. Rehearse and record the video
 
@@ -168,6 +178,10 @@ client key by design, but still do not commit it; it is passed with `--dart-defi
 
 ## 9. Make the repo public and push
 
+**Your decision: confirm before doing this.** Pushing and making the repository public
+are outward-facing and hard to take back (the whole git history becomes visible), so only
+do it after the step 8 scan is clean and you are happy with what the history contains.
+
 The repo is local only so far (no remote).
 
 ```sh
@@ -180,6 +194,10 @@ Public in GitHub (Settings, Danger Zone). Open it in a private window and check 
 README renders. Paste the URL into the writeup (P8).
 
 ## 10. Submit on Devpost
+
+**Your decision: confirm before doing this.** Submitting publishes the entry under your
+name and is the step that counts for judging; only press submit when the writeup has no
+markers left and the repo and video links work in a private window.
 
 On the Devpost page for Arbiter Hacks V1: choose **Theme** (not General), then provide
 the public repo link, the video link, and paste the writeup sections from

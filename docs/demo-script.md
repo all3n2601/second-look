@@ -5,7 +5,7 @@ capture from a real phone. Narration is roughly 300 words, so read it at a calm 
 
 The numbers in the 1:55 segment do not exist yet. Say them only after
 `docs/eval-results.md` has been produced by a real run (see
-`docs/submission-checklist.md`). Until then the lines carry `[PENDING]` markers.
+`docs/submission-checklist.md`). Until then the lines carry bracketed placeholders (the word PENDING and a colon, in square brackets).
 
 ## Items to have on hand
 
@@ -23,7 +23,7 @@ Shoot items against a plain surface in normal room light, one item, centered.
 ### 0:00-0:20 The problem (title card or the Scan screen idle)
 
 > "People throw out batteries, bulbs, paint and old electronics because nobody knows
-> the rule. A lithium battery in the trash can catch fire in a garbage truck.
+> the rule. A lithium battery crushed in the trash can start a fire.
 > Second Look puts the right answer one scan away: use it, give it, or toss it right."
 
 On screen: the Scan screen with the camera live. No clicks yet.
@@ -44,8 +44,8 @@ Mark done.
 
 ### 0:55-1:30 Food, Use and Give
 
-> "Different item, different answer. A ripe banana. Food gets Use first, with an
-> estimate of the days left, then Give, then Toss. Use shows quick recipes for what
+> "Different item, different answer. A ripe banana. Food with a day or more left gets Use first,
+> with an estimate of the days left, then Give, then Toss. Use shows quick recipes for what
 > I have. Give finds the nearest food pantry. Waste hierarchy: eat it, then share
 > it, and only then throw it out. I'll mark it used."
 
@@ -69,7 +69,7 @@ counted in Impact and the lister is not notified; do not demonstrate it.
 > "Impact. Three items, one in each tier, with kilograms kept out of the trash and a
 > CO2e figure that is labelled an estimate, because it is. The number I care about
 > is the share of scanned hazardous items that actually went to a drop-off: one of
-> one here. That is self-reported with Mark done. On a labeled set of
+> one here, counted over distinct scans and self-reported with Mark done. On a labeled set of
 > [PENDING: photo count from docs/eval-results.md] real photos, the scan picked the
 > right category [PENDING: top-1 accuracy], and [PENDING: fallback rate] of
 > scans fell back to the manual picker instead of guessing."
@@ -144,6 +144,7 @@ rehearsal on a throwaway install, not part of the recording unless you want it.
 | Slow scan (over about 5 s) | Keep talking over the "Identifying" state; it is real. The app waits up to 8 s, then offers the picker. Retake if it times out. |
 | Wrong category | Retake with the item closer and better lit. If it is still wrong and you are short on time, use "pick from the list" and say "when it is not sure, it asks; it never guesses". |
 | Low confidence or "couldn't tell what that is" | Same: the picker is the intended safety net. For food and hazardous items the picker gives the right flow (Use or Toss). |
+| Give is missing on the food result (only Use and Toss show) | The model returned 0 or no days left. The engine offers Give only with at least 1 day left. Retake with a fresher item (a banana with some green on it, bread from today). |
 | Object scan does not offer Give (model said not reusable or poor condition) | Retake with a clearly good item (a clean hoodie, a kettle). The picker cannot substitute here: picking an object by hand is treated as not reusable, so only Toss is offered. If Give still will not appear, record the swap segment from an earlier successful scan opened from the recent-scans strip on the Scan screen, or cut the segment and extend Impact. |
 | Backend down | Switch to airplane mode deliberately and make the "no dead end" offline path the story for that segment. |
 | Drop-offs empty | Live OpenStreetMap results depend on local mapping, and the bundled seed only covers Boston. Away from Boston the list can be empty (the app then shows a card linking to the city waste page). Record near Northeastern, or accept the empty-state story. |
