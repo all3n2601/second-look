@@ -14,6 +14,8 @@ import 'package:second_look/data/scan_api.dart';
 import 'package:second_look/data/scan_cache.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import '../support/jpeg_fixtures.dart';
+
 class MockClient extends Mock implements http.Client {}
 
 class FakeUri extends Fake implements Uri {}
@@ -289,6 +291,50 @@ void main() {
     final out = img.decodeJpg(downscaleJpeg(makeJpeg(200, 100)))!;
     expect(out.width, 200);
     expect(out.height, 100);
+  });
+
+  group('scan photo privacy', () {
+    test('downscaleJpeg strips EXIF including GPS, and resizes', () {
+      final input = jpegWithGps(2000, 1000);
+
+      // Precondition: the fixture really carries GPS.
+      final before = img.decodeJpg(input)!;
+      expect(before.exif.gpsIfd.containsKey(0x0002), isTrue);
+      expect(before.exif.gpsIfd.containsKey(0x0004), isTrue);
+      expect(hasExifSegment(input), isTrue);
+
+      final out = downscaleJpeg(input);
+
+      expect(hasExifSegment(out), isFalse);
+      final after = img.decodeJpg(out)!;
+      expect(after.width, 1024);
+      expect(after.hasExif && !after.exif.isEmpty, isFalse);
+      expect(after.exif.gpsIfd.isEmpty, isTrue);
+      expect(after.exif.imageIfd.containsKey(0x010F), isFalse); // Make
+    });
+
+    test('downscaleJpeg strips EXIF from a photo that needs no resize', () {
+      final out = downscaleJpeg(jpegWithGps(200, 100));
+      expect(hasExifSegment(out), isFalse);
+      expect(img.decodeJpg(out)!.exif.gpsIfd.isEmpty, isTrue);
+    });
+
+    test('the body sent to identify carries no GPS', () async {
+      stubResponse(body());
+      await api().identify(jpegWithGps(1500, 900));
+      final captured = verify(
+        () => client.post(
+          any(),
+          headers: any(named: 'headers'),
+          body: captureAny(named: 'body'),
+        ),
+      ).captured;
+      final sent =
+          jsonDecode(captured.single as String) as Map<String, dynamic>;
+      final bytes = base64Decode(sent['image_base64'] as String);
+      expect(hasExifSegment(Uint8List.fromList(bytes)), isFalse);
+      expect(img.decodeJpg(bytes)!.exif.gpsIfd.isEmpty, isTrue);
+    });
   });
 
   test('hash is stable sha256 hex of the downscaled bytes', () {

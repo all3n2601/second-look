@@ -1,15 +1,15 @@
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show compute;
-import 'package:image/image.dart' as img;
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 
 import '../core/models.dart';
+import 'image_prep.dart';
+
+export 'image_prep.dart' show preparePhotoJpeg;
 
 const String kListingPhotosBucket = 'listing-photos';
-const int kMaxPhotoSide = 1024;
-const int kPhotoJpegQuality = 80;
 const double kDefaultNearbyRadiusMeters = 3000;
 
 /// Matches `length(title) <= 120` in the `listings_insert` policy (Postgres
@@ -68,33 +68,6 @@ ClaimResult parseClaimResult(Object? value) => switch (value) {
   'already_claimed' => ClaimResult.alreadyClaimed,
   _ => ClaimResult.unavailable,
 };
-
-/// Prepares a photo for the public bucket: decodes [bytes] (any common image
-/// format), bakes EXIF orientation into the pixels, scales so the longer side
-/// is at most [maxSide] (never upscales) and re-encodes as JPEG.
-///
-/// All metadata is removed: the photo goes to a world-readable bucket, and
-/// camera photos can carry GPS coordinates in EXIF. `bakeOrientation` and
-/// `copyResize` both copy EXIF, so it is cleared explicitly before encoding
-/// (and the ICC profile with it). Returns null when [bytes] is not a
-/// decodable image.
-///
-/// Top-level so it can run on a background isolate ([compute]).
-Uint8List? preparePhotoJpeg(Uint8List bytes) {
-  final decoded = img.decodeImage(bytes);
-  if (decoded == null) return null;
-  var image = img.bakeOrientation(decoded);
-  final longest = image.width > image.height ? image.width : image.height;
-  if (longest > kMaxPhotoSide) {
-    image = image.width >= image.height
-        ? img.copyResize(image, width: kMaxPhotoSide)
-        : img.copyResize(image, height: kMaxPhotoSide);
-  }
-  // Orientation is already in the pixels, so dropping it is safe.
-  image.exif = img.ExifData();
-  image.iccProfile = null;
-  return Uint8List.fromList(img.encodeJpg(image, quality: kPhotoJpegQuality));
-}
 
 /// Turns a picked photo into upload-ready bytes (null: not an image).
 typedef PhotoPreparer = Future<Uint8List?> Function(Uint8List bytes);

@@ -6,6 +6,7 @@ import 'package:second_look/core/models.dart';
 import 'package:second_look/data/listing_repo.dart';
 
 import '../support/fakes.dart';
+import '../support/jpeg_fixtures.dart';
 
 const _lat = 42.3398;
 const _lng = -71.0892;
@@ -239,18 +240,18 @@ void main() {
 
   group('photo privacy and orientation', () {
     test('strips EXIF including GPS, and resizes', () {
-      final input = _jpegWithGps(2000, 1000);
+      final input = jpegWithGps(2000, 1000);
 
       // Precondition: the fixture really carries GPS (otherwise this test
       // proves nothing). It is also visible in the raw bytes.
       final before = img.decodeJpg(input)!;
       expect(before.exif.gpsIfd.containsKey(0x0002), isTrue);
       expect(before.exif.gpsIfd.containsKey(0x0004), isTrue);
-      expect(_hasExifSegment(input), isTrue);
+      expect(hasExifSegment(input), isTrue);
 
       final out = preparePhotoJpeg(input)!;
 
-      expect(_hasExifSegment(out), isFalse);
+      expect(hasExifSegment(out), isFalse);
       final after = img.decodeJpg(out)!;
       expect(after.width, 1024);
       expect(after.hasExif && !after.exif.isEmpty, isFalse);
@@ -259,8 +260,8 @@ void main() {
     });
 
     test('strips EXIF from a photo that needs no resizing', () {
-      final out = preparePhotoJpeg(_jpegWithGps(200, 100))!;
-      expect(_hasExifSegment(out), isFalse);
+      final out = preparePhotoJpeg(jpegWithGps(200, 100))!;
+      expect(hasExifSegment(out), isFalse);
       expect(img.decodeJpg(out)!.exif.gpsIfd.isEmpty, isTrue);
     });
 
@@ -286,7 +287,7 @@ void main() {
       expect(bottom.b, greaterThan(200));
       expect(bottom.r, lessThan(60));
       expect(result.exif.imageIfd.hasOrientation, isFalse);
-      expect(_hasExifSegment(out), isFalse);
+      expect(hasExifSegment(out), isFalse);
     });
 
     test('the default preparer (background isolate) strips GPS too', () async {
@@ -297,11 +298,11 @@ void main() {
         categoryId: 'lamps',
         lat: _lat,
         lng: _lng,
-        photo: _jpegWithGps(1500, 900),
+        photo: jpegWithGps(1500, 900),
       );
 
       final sent = store.uploadedBytes.single;
-      expect(_hasExifSegment(sent), isFalse);
+      expect(hasExifSegment(sent), isFalse);
       expect(img.decodeJpg(sent)!.width, 1024);
     });
   });
@@ -438,42 +439,4 @@ class _UnsortedStore extends FakeListingStore {
       distanceMeters: 400,
     ),
   ];
-}
-
-/// True when [bytes] contain a JPEG APP1 "Exif" segment.
-bool _hasExifSegment(Uint8List bytes) {
-  for (var i = 0; i + 9 < bytes.length; i++) {
-    if (bytes[i] == 0xFF &&
-        bytes[i + 1] == 0xE1 &&
-        bytes[i + 4] == 0x45 && // E
-        bytes[i + 5] == 0x78 && // x
-        bytes[i + 6] == 0x69 && // i
-        bytes[i + 7] == 0x66) {
-      return true;
-    }
-  }
-  return false;
-}
-
-/// A JPEG whose EXIF carries a GPS IFD (Boston) plus camera make/model,
-/// built with the image package's own EXIF writer.
-Uint8List _jpegWithGps(int w, int h) {
-  final image = img.Image(width: w, height: h);
-  image.exif.imageIfd['Make'] = 'TestCam';
-  image.exif.imageIfd['Model'] = 'Secret 9000';
-  final gps = image.exif.gpsIfd;
-  // Typed values: the map setters ignore plain lists for GPS tags.
-  gps.data[0x0001] = img.IfdValueAscii('N'); // GPSLatitudeRef
-  gps.data[0x0002] = img.IfdValueRational.list([
-    img.Rational(42, 1),
-    img.Rational(20, 1),
-    img.Rational(23, 1),
-  ]); // GPSLatitude (deg, min, sec)
-  gps.data[0x0003] = img.IfdValueAscii('W'); // GPSLongitudeRef
-  gps.data[0x0004] = img.IfdValueRational.list([
-    img.Rational(71, 1),
-    img.Rational(5, 1),
-    img.Rational(21, 1),
-  ]); // GPSLongitude
-  return Uint8List.fromList(img.encodeJpg(image));
 }

@@ -1,17 +1,18 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:math';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
-import 'package:image/image.dart' as img;
 
 import '../core/decision_engine.dart' show kMinConfidence;
 import '../core/disposal_rules.dart';
 import '../core/models.dart';
+import 'image_prep.dart';
 import 'scan_cache.dart';
+
+export 'image_prep.dart' show downscaleJpeg;
 
 enum ScanFailure { offline, timeout, unrecognized }
 
@@ -48,27 +49,6 @@ Uri deriveRecipesEndpoint(Uri identify) {
   final cut = trimmed.lastIndexOf('/');
   final parent = cut < 0 ? '' : trimmed.substring(0, cut + 1);
   return identify.replace(path: '${parent}recipes');
-}
-
-/// Longest image edge sent to the server.
-const int kMaxImageEdge = 1024;
-const int kJpegQuality = 80;
-
-/// Decodes, applies EXIF orientation, shrinks so the longest edge is at most
-/// [kMaxImageEdge] (never upscales) and re-encodes as JPEG at [kJpegQuality].
-/// Throws [FormatException] when [bytes] is not a decodable image.
-Uint8List downscaleJpeg(Uint8List bytes) {
-  final decoded = img.decodeImage(bytes);
-  if (decoded == null) {
-    throw const FormatException('Not a decodable image');
-  }
-  var image = img.bakeOrientation(decoded);
-  if (max(image.width, image.height) > kMaxImageEdge) {
-    image = image.width >= image.height
-        ? img.copyResize(image, width: kMaxImageEdge)
-        : img.copyResize(image, height: kMaxImageEdge);
-  }
-  return Uint8List.fromList(img.encodeJpg(image, quality: kJpegQuality));
 }
 
 /// sha256 hex digest, used as the cache key.
