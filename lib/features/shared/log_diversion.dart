@@ -14,12 +14,19 @@ Future<void> Function() logDiversionFor(
   WidgetRef ref,
   Tier tier,
   String categoryId,
+) => () => resolveDiversionLog(ref, tier, categoryId)();
+
+/// Like [logDiversionFor] but reads the providers now, so the returned action
+/// does not touch [ref] and still completes if the screen is disposed first.
+/// Use it before an await when the action runs after one.
+Future<void> Function() resolveDiversionLog(
+  WidgetRef ref,
+  Tier tier,
+  String categoryId,
 ) {
+  final book = ref.read(ruleBookProvider.future);
+  final log = ref.read(diversionLoggerProvider);
   return () async {
-    // Resolve providers before the first await, so the action still completes
-    // if the screen is left while it runs.
-    final book = ref.read(ruleBookProvider.future);
-    final log = ref.read(diversionLoggerProvider);
     DisposalRule? rule;
     try {
       rule = (await book).byId(categoryId);

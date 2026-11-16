@@ -9,11 +9,13 @@ import '../../data/listing_repo.dart';
 import '../../data/photo_picker.dart';
 import '../../providers.dart';
 import '../../theme/tokens.dart';
+import '../shared/log_diversion.dart';
 import '../toss/toss_screen.dart';
 
 /// "List an item": title prefilled from the scan, category fixed to the
 /// scan's rule so listings stay matchable, optional photo, pickup near the
-/// user's location. Pops with `true` once the listing is saved.
+/// user's location. Pops with `true` once the listing is saved, and logs one
+/// GIVE diversion for the scan's category at that point.
 class ListItemScreen extends ConsumerStatefulWidget {
   const ListItemScreen({super.key, required this.scan});
 
@@ -84,6 +86,12 @@ class _ListItemScreenState extends ConsumerState<ListItemScreen> {
     if (_busy) return;
     setState(() => _busy = true);
     final messenger = ScaffoldMessenger.of(context);
+    // Resolved up front: the screen may be left while the listing saves.
+    final logGive = resolveDiversionLog(
+      ref,
+      Tier.give,
+      widget.scan.categoryId,
+    );
     var ok = false;
     var message = '';
     try {
@@ -99,6 +107,11 @@ class _ListItemScreenState extends ConsumerState<ListItemScreen> {
             photo: _photo,
           );
       ok = true;
+      // The user's own scanned item was given away: count it once. Never
+      // let a logging failure affect the saved listing or the flow.
+      try {
+        await logGive();
+      } catch (_) {}
       message = outcome.photoSkipped ? 'Listed without the photo.' : 'Listed';
     } on InvalidListing catch (e) {
       message = e.message;

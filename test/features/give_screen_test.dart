@@ -8,12 +8,15 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:latlong2/latlong.dart';
 import 'package:second_look/app.dart';
+import 'package:second_look/core/disposal_rules.dart';
 import 'package:second_look/core/models.dart';
+import 'package:second_look/data/diversion_repo.dart';
 import 'package:second_look/data/dropoff_repo.dart';
 import 'package:second_look/data/listing_repo.dart';
 import 'package:second_look/data/photo_picker.dart';
 import 'package:second_look/features/give/give_screen.dart';
 import 'package:second_look/features/give/list_item_screen.dart';
+import 'package:second_look/features/impact/impact_screen.dart';
 import 'package:second_look/features/toss/toss_screen.dart'
     show urlLauncherProvider;
 import 'package:second_look/providers.dart';
@@ -86,9 +89,19 @@ class _Harness {
     List<DropOff> pantries = const [],
     Uint8List? photo,
     bool pickerThrows = false,
+    this.logger,
+    InMemoryDiversionRepo? diversions,
+    this._listingRepo,
   }) : store = FakeListingStore(listings: listings),
        pantryRepo = FakeDropOffRepo(pantries),
-       picker = FakePhotoPicker(photo, throws: pickerThrows);
+       picker = FakePhotoPicker(photo, throws: pickerThrows),
+       diversions = diversions ?? InMemoryDiversionRepo();
+
+  final InMemoryDiversionRepo diversions;
+
+  /// Replaces the default logger (which writes to [diversions]).
+  final DiversionLogger? logger;
+  final ListingRepo Function(FakeListingStore store)? _listingRepo;
 
   final FakeListingStore store;
   final FakeDropOffRepo pantryRepo;
@@ -101,8 +114,11 @@ class _Harness {
     listingStoreProvider.overrideWithValue(store),
     // Photo preparation inline: isolates do not mix with the test clock.
     listingRepoProvider.overrideWithValue(
-      ListingRepo(store, photoPreparer: (b) async => preparePhotoJpeg(b)),
+      _listingRepo?.call(store) ??
+          ListingRepo(store, photoPreparer: (b) async => preparePhotoJpeg(b)),
     ),
+    diversionRepoProvider.overrideWithValue(diversions),
+    if (logger != null) diversionLoggerProvider.overrideWithValue(logger!),
     dropOffRepoProvider.overrideWith((ref) => pantryRepo),
     locationProvider.overrideWith((ref) => location),
     deviceIdProvider.overrideWith((ref) => 'dev-1'),
@@ -523,6 +539,137 @@ void main() {
       expect(find.text('Listed'), findsOneWidget);
     });
 
+    group('logs a GIVE diversion when the listing is created', () {
+      testWidgets('a successful listing logs one GIVE with the scan rule', (
+        tester,
+      ) async {
+        final h = _Harness();
+        await _show(tester, h.formApp(_cableScan));
+        await tester.tap(find.text('List item'));
+        await tester.pumpAndSettle();
+
+        expect(h.store.inserts, hasLength(1));
+        expect(h.diversions.logged, hasLength(1));
+        expect(h.diversions.logged.single.tier, Tier.give);
+        expect(h.diversions.logged.single.rule.id, _cat);
+      });
+
+      testWidgets('listing without the photo also logs', (tester) async {
+        final h = _Harness(photo: _jpeg());
+        h.store.failUpload = true;
+        await _show(tester, h.formApp(_cableScan));
+        await tester.tap(find.text('Add a photo (optional)'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Take a photo'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('List item'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Listed without the photo.'), findsOneWidget);
+        expect(h.diversions.logged.single.tier, Tier.give);
+      });
+
+      testWidgets('a store failure logs nothing', (tester) async {
+        final h = _Harness();
+        h.store.failInsert = true;
+        await _show(tester, h.formApp(_cableScan));
+        await tester.tap(find.text('List item'));
+        await tester.pumpAndSettle();
+
+        expect(find.text(_friendly), findsOneWidget);
+        expect(h.diversions.logged, isEmpty);
+      });
+
+      testWidgets('an invalid listing logs nothing', (tester) async {
+        final h = _Harness(listingRepo: _InvalidListingRepo.new);
+        await _show(tester, h.formApp(_cableScan));
+        await tester.tap(find.text('List item'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Add a title for your item.'), findsOneWidget);
+        expect(h.diversions.logged, isEmpty);
+      });
+
+      testWidgets('a double tap logs once', (tester) async {
+        final gate = Completer<void>();
+        final repo = _GatedDiversionRepo(gate.future);
+        final h = _Harness(diversions: repo);
+        await _show(tester, h.formApp(_cableScan));
+
+        await tester.tap(find.text('List item'));
+        await tester.pump();
+        await tester.tap(find.byType(FilledButton), warnIfMissed: false);
+        await tester.pump();
+        gate.complete();
+        await tester.pumpAndSettle();
+
+        expect(h.store.inserts, hasLength(1));
+        expect(repo.logged, hasLength(1));
+      });
+
+      testWidgets('a logger that throws does not break listing', (
+        tester,
+      ) async {
+        final h = _Harness(
+          logger: (tier, rule) async => throw StateError('disk full'),
+        );
+        await _show(tester, h.routedApp(_cableScan));
+        await tester.tap(find.text('List yours'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('List item'));
+        await tester.pumpAndSettle();
+
+        expect(h.store.inserts, hasLength(1));
+        expect(find.text('Listed'), findsOneWidget);
+        expect(find.text('List an item'), findsNothing);
+        expect(h.diversions.logged, isEmpty);
+        expect(tester.takeException(), isNull);
+      });
+
+      testWidgets('claiming a listing logs nothing', (tester) async {
+        final h = _Harness(listings: [_l('b', 'Cable B')]);
+        await _show(tester, h.giveApp(_cableScan));
+        await tester.tap(find.widgetWithText(FilledButton, 'Claim').first);
+        await tester.pumpAndSettle();
+
+        expect(find.text('Claimed'), findsOneWidget);
+        expect(h.diversions.logged, isEmpty);
+      });
+
+      testWidgets('Impact shows the Give count after listing', (tester) async {
+        final h = _Harness();
+        final router = buildRouter(
+          initialLocation: '/give',
+          initialExtra: _cableScan,
+        );
+        addTearDown(router.dispose);
+        await _show(
+          tester,
+          ProviderScope(
+            overrides: h.overrides,
+            child: MaterialApp.router(
+              theme: buildTheme(),
+              routerConfig: router,
+            ),
+          ),
+        );
+        await tester.tap(find.text('List yours'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('List item'));
+        await tester.pumpAndSettle();
+
+        router.go('/impact');
+        await tester.pumpAndSettle();
+        expect(find.byType(ImpactScreen), findsOneWidget);
+        expect(
+          tester.widget<Text>(find.byKey(const ValueKey('impact-total'))).data,
+          '1',
+        );
+        expect(find.byKey(const ValueKey('tier-give')), findsOneWidget);
+        expect(find.byKey(const ValueKey('tier-toss')), findsNothing);
+      });
+    });
+
     testWidgets('an empty title cannot be submitted', (tester) async {
       final h = _Harness();
       await _show(tester, h.formApp(_cableScan));
@@ -642,4 +789,31 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   });
+}
+
+class _InvalidListingRepo extends ListingRepo {
+  _InvalidListingRepo(super.store);
+
+  @override
+  Future<CreateOutcome> create({
+    required String deviceId,
+    required String title,
+    required String categoryId,
+    required double lat,
+    required double lng,
+    Uint8List? photo,
+  }) async => throw const InvalidListing('Add a title for your item.');
+}
+
+/// Holds every [log] open until the gate completes.
+class _GatedDiversionRepo extends InMemoryDiversionRepo {
+  _GatedDiversionRepo(this.gate);
+
+  final Future<void> gate;
+
+  @override
+  Future<void> log({required Tier tier, required DisposalRule rule}) async {
+    await gate;
+    await super.log(tier: tier, rule: rule);
+  }
 }

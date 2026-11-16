@@ -33,11 +33,23 @@ String? impactMetricLine(DiversionSummary s) {
       : '$sent hazardous items sent to a drop-off';
 }
 
-String formatKg(double kg) => kg.toStringAsFixed(1);
+/// Small non-zero amounts never read as "0.0": two decimals below 0.1, and
+/// "<0.01" below that.
+String _tiny(double v) => v < 0.01 ? '<0.01' : v.toStringAsFixed(2);
 
-/// CO2e is an estimate: whole numbers once it is large, one decimal below.
-String formatCo2e(double kg) =>
-    kg >= 10 ? kg.round().toString() : kg.toStringAsFixed(1);
+String formatKg(double kg) {
+  if (kg > 0 && kg < 0.1) return _tiny(kg);
+  return kg.toStringAsFixed(1);
+}
+
+/// CO2e is an estimate: whole numbers from 10 up, one decimal below. The
+/// value is rounded first and the format chosen from the rounded value, so
+/// 9.96 reads "10", not "10.0".
+String formatCo2e(double kg) {
+  if (kg > 0 && kg < 0.1) return _tiny(kg);
+  final oneDecimal = double.parse(kg.toStringAsFixed(1));
+  return oneDecimal >= 10 ? kg.round().toString() : oneDecimal.toStringAsFixed(1);
+}
 
 String _tierLabel(Tier t) => switch (t) {
   Tier.use => 'Use',

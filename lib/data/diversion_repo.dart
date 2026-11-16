@@ -172,7 +172,11 @@ class SqfliteDiversionRepo implements DiversionRepo {
 
   static const _table = 'diversions';
 
-  Future<Database> get _database => _db ??= _open();
+  Future<Database> get _database => _db ??= _open().catchError((Object e) {
+    // Forget a failed open so the next call retries.
+    _db = null;
+    throw e;
+  });
 
   Future<Database> _open() async {
     final factory = _factory ?? databaseFactory;
@@ -199,7 +203,12 @@ class SqfliteDiversionRepo implements DiversionRepo {
   Future<void> close() async {
     final db = _db;
     _db = null;
-    if (db != null) await (await db).close();
+    if (db == null) return;
+    try {
+      await (await db).close();
+    } catch (_) {
+      // The open failed (or the database is already closed): nothing to close.
+    }
   }
 
   @override

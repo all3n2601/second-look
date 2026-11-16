@@ -163,6 +163,22 @@ void main() {
       gate.complete();
     });
 
+    test('a failed open is retried on the next call, and close() is quiet',
+        () async {
+      var attempts = 0;
+      final repo = SqfliteDiversionRepo(
+        databaseFactory: _FlakyFactory(() => attempts++ == 0),
+        path: inMemoryDatabasePath,
+        deviceId: () async => 'dev-1',
+      );
+      await expectLater(repo.summary(), throwsA(isA<StateError>()));
+      await repo.close(); // would rethrow the open error without the guard
+      await repo.log(tier: Tier.toss, rule: battery);
+      expect((await repo.summary()).total, 1);
+      expect(attempts, 2);
+      await repo.close();
+    });
+
     test('default Supabase mirror (not initialised) never reaches the caller',
         () async {
       final repo = SqfliteDiversionRepo(
@@ -189,4 +205,25 @@ void main() {
       expect(s.co2eKg, closeTo(0.2 * 0.3 + 0.13 * 0.3, 1e-9));
     });
   });
+}
+
+/// Fails the first [openDatabase] when [failNow] returns true, then delegates
+/// to the ffi factory.
+class _FlakyFactory implements DatabaseFactory {
+  _FlakyFactory(this.failNow);
+
+  final bool Function() failNow;
+
+  @override
+  Future<Database> openDatabase(
+    String path, {
+    OpenDatabaseOptions? options,
+  }) async {
+    if (failNow()) throw StateError('cannot open');
+    return databaseFactoryFfi.openDatabase(path, options: options);
+  }
+
+  // Only openDatabase is used when a path is given.
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

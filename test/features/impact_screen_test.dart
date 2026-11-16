@@ -187,6 +187,39 @@ void main() {
       );
     });
 
+    testWidgets('stamps run oldest to newest and the dropped ones are oldest', (
+      tester,
+    ) async {
+      // 10 oldest USE (dropped), then 25 GIVE, then 5 TOSS, then 30 USE.
+      final history = [
+        for (var i = 0; i < 10; i++) Tier.use,
+        for (var i = 0; i < 25; i++) Tier.give,
+        for (var i = 0; i < 5; i++) Tier.toss,
+        for (var i = 0; i < 30; i++) Tier.use,
+      ];
+      await _pumpImpact(
+        tester,
+        _summary(use: 40, give: 25, toss: 5, history: history),
+      );
+      final shown = [
+        for (final b in tester.widgetList<StampBadge>(find.byType(StampBadge)))
+          b.tier,
+      ];
+      expect(shown, history.sublist(10));
+      expect(find.text('+10 more'), findsOneWidget);
+      // The newest stamp is last in reading order.
+      final first = tester.getTopLeft(find.byType(StampBadge).first);
+      final last = tester.getTopLeft(find.byType(StampBadge).last);
+      expect(last.dy > first.dy || last.dx > first.dx, isTrue);
+    });
+
+    testWidgets('tiny kg never reads 0.0', (tester) async {
+      await _pumpImpact(tester, _summary(toss: 1, kg: 0.01, co2e: 0.003));
+      expect(find.text('0.0 kg'), findsNothing);
+      expect(find.text('0.01 kg'), findsOneWidget);
+      expect(find.text('<0.01 kg'), findsOneWidget); // co2e tile
+    });
+
     testWidgets('exactly 60 stamps shows no "+N more" note', (tester) async {
       await _pumpImpact(tester, _summary(toss: 60));
       expect(find.byType(StampBadge), findsNWidgets(60));
@@ -291,6 +324,27 @@ void main() {
         findsOneWidget,
       );
       handle.dispose();
+    });
+  });
+
+  group('number formatting', () {
+    test('kg: tiny non-zero values keep precision, zero stays 0.0', () {
+      expect(formatKg(0), '0.0');
+      expect(formatKg(0.004), '<0.01');
+      expect(formatKg(0.01), '0.01');
+      expect(formatKg(0.05), '0.05');
+      expect(formatKg(0.1), '0.1');
+      expect(formatKg(8.44), '8.4');
+    });
+
+    test('co2e: rounds first, then picks the format', () {
+      expect(formatCo2e(9.96), '10'); // not "10.0"
+      expect(formatCo2e(9.94), '9.9');
+      expect(formatCo2e(10), '10');
+      expect(formatCo2e(21.3), '21');
+      expect(formatCo2e(0.003), '<0.01');
+      expect(formatCo2e(0.06), '0.06');
+      expect(formatCo2e(0), '0.0');
     });
   });
 
