@@ -77,6 +77,9 @@ flutter:
   assets:
     - assets/
     - assets/seed/
+    # SIL OFL texts, registered with LicenseRegistry (lib/features/about).
+    - assets/fonts/OFL-BigShouldersDisplay.txt
+    - assets/fonts/OFL-PublicSans.txt
 
   # Bundled variable fonts (SIL OFL; license texts live beside the files).
   # Weights are applied through the wght axis, see lib/theme/tokens.dart.

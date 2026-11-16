@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/models.dart';
 import '../../data/diversion_repo.dart';
 import '../../providers.dart';
+import '../about/about.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/stamp_badge.dart';
 
@@ -75,14 +76,30 @@ class ImpactScreen extends ConsumerWidget {
     final summary = ref.watch(diversionSummaryProvider);
     return Scaffold(
       body: SafeArea(
-        child: summary.when(
-          // Keep showing the old numbers while a refresh is in flight.
-          skipLoadingOnReload: true,
-          loading: () => const Center(child: CircularProgressIndicator()),
-          error: (_, _) => _ErrorView(
-            onRetry: () => ref.invalidate(diversionSummaryProvider),
-          ),
-          data: (s) => s.total == 0 ? const _EmptyView() : _FilledView(s),
+        child: Column(
+          children: [
+            Align(
+              alignment: Alignment.centerRight,
+              child: IconButton(
+                key: const ValueKey('about-button'),
+                tooltip: 'About, licenses and map credits',
+                icon: const Icon(Icons.info_outline),
+                color: Tokens.ink2,
+                onPressed: () => showAbout(context),
+              ),
+            ),
+            Expanded(
+              child: summary.when(
+                // Keep showing the old numbers while a refresh is in flight.
+                skipLoadingOnReload: true,
+                loading: () => const Center(child: CircularProgressIndicator()),
+                error: (_, _) => _ErrorView(
+                  onRetry: () => ref.invalidate(diversionSummaryProvider),
+                ),
+                data: (s) => s.total == 0 ? const _EmptyView() : _FilledView(s),
+              ),
+            ),
+          ],
         ),
       ),
     );
