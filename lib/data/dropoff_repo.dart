@@ -20,6 +20,10 @@ const String kDropoffSeedAsset = 'assets/seed/dropoffs_boston.json';
 const String kPantrySeedAsset = 'assets/seed/pantries_boston.json';
 
 const int kSearchRadiusMeters = 5000;
+
+/// Seed entries farther than this from the user are ignored, so someone far
+/// from Boston gets `[]` (and the generic card) instead of a distant list.
+const double kSeedMaxDistanceMeters = 50000;
 const Duration kOverpassTimeout = Duration(seconds: 4);
 const String _userAgent =
     'SecondLook/1.0 (disposal drop-off finder; Flutter; hackathon app)';
@@ -33,8 +37,9 @@ String buildOverpassQuery(
   double lng,
   int radiusMeters,
 ) {
-  final around = '(around:$radiusMeters,$lat,$lng)';
-  return '[out:json][timeout:4];'
+  final around =
+      '(around:$radiusMeters,${lat.toStringAsFixed(5)},${lng.toStringAsFixed(5)})';
+  return '[out:json][timeout:${kOverpassTimeout.inSeconds}];'
       '('
       'node$osmFilter$around;'
       'way$osmFilter$around;'
@@ -118,11 +123,16 @@ class DropOffRepo {
     required this.client,
     required this.rules,
     required this.loadAsset,
+    this.now = DateTime.now,
   });
 
   final http.Client client;
   final RuleBook rules;
   final Future<String> Function(String assetPath) loadAsset;
+
+  /// Clock used to expire dated seed entries (`validUntil`). Injectable for
+  /// tests.
+  final DateTime Function() now;
 
   /// Nearest drop-offs for [key] (a rule id or [kPantryKey]). Tries Overpass
   /// first, then the bundled seed. Returns `[]` only when both are empty.
@@ -170,19 +180,24 @@ class DropOffRepo {
     try {
       final asset = key == kPantryKey ? kPantrySeedAsset : kDropoffSeedAsset;
       final list = jsonDecode(await loadAsset(asset)) as List;
+      final clock = now();
+      final today = DateTime(clock.year, clock.month, clock.day);
       final out = <DropOff>[];
       for (final raw in list.cast<Map<String, dynamic>>()) {
+        if (_expired(raw['validUntil'], today)) continue;
         final cats = (raw['categories'] as List?)?.cast<String>() ?? const [];
         if (!cats.contains(key)) continue;
         final eLat = (raw['lat'] as num).toDouble();
         final eLng = (raw['lng'] as num).toDouble();
+        final distance = haversineMeters(lat, lng, eLat, eLng);
+        if (distance > kSeedMaxDistanceMeters) continue;
         out.add(
           DropOff(
             name: raw['name'] as String,
             lat: eLat,
             lng: eLng,
             address: raw['address'] as String?,
-            distanceMeters: haversineMeters(lat, lng, eLat, eLng),
+            distanceMeters: distance,
             source: raw['source'] as String,
           ),
         );
@@ -192,5 +207,15 @@ class DropOffRepo {
     } catch (_) {
       return const [];
     }
+  }
+
+  /// True when a seed entry's optional ISO `validUntil` date is before
+  /// [today]. A missing value never expires; an unparseable one is treated as
+  /// expired so a bad entry is never shown as current.
+  static bool _expired(Object? validUntil, DateTime today) {
+    if (validUntil == null) return false;
+    final until = validUntil is String ? DateTime.tryParse(validUntil) : null;
+    if (until == null) return true;
+    return DateTime(until.year, until.month, until.day).isBefore(today);
   }
 }

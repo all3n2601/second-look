@@ -1,6 +1,6 @@
 [
   {
-    "name": "Boston Zero Waste Day (Sat Nov 21, 2026 only; Boston residents)",
+    "name": "Boston Zero Waste Day",
     "lat": 42.28069,
     "lng": -71.17869,
     "address": "315 Gardner St, West Roxbury, MA 02132",
@@ -15,7 +15,8 @@
       "propane_cylinder",
       "textile"
     ],
-    "source": "https://www.boston.gov/departments/public-works/recycling-household-electronics"
+    "source": "https://www.boston.gov/departments/public-works/recycling-household-electronics",
+    "validUntil": "2026-11-21"
   },
   {
     "name": "Staples (Brighton)",
@@ -24,9 +25,10 @@
     "address": "1660 Soldiers Field Rd, Brighton, MA 02135",
     "categories": [
       "ewaste_small",
+      "ewaste_charger_cable",
       "battery_lithium"
     ],
-    "source": "https://www.boston.gov/sites/default/files/file/2025/02/Boston%27s%20Circular%20Economy%20Directory_1.pdf"
+    "source": "https://www.staples.com/stores/recycling"
   },
   {
     "name": "Staples (Dorchester)",
@@ -37,7 +39,7 @@
       "ewaste_small",
       "battery_lithium"
     ],
-    "source": "https://www.boston.gov/sites/default/files/file/2025/02/Boston%27s%20Circular%20Economy%20Directory_1.pdf"
+    "source": "https://recyclesmartma.org/location/staples-3/"
   },
   {
     "name": "Staples (Downtown Crossing)",
@@ -48,7 +50,7 @@
       "ewaste_small",
       "battery_lithium"
     ],
-    "source": "https://www.boston.gov/sites/default/files/file/2025/02/Boston%27s%20Circular%20Economy%20Directory_1.pdf"
+    "source": "https://recyclesmartma.org/location/1-washington-mall-boston-ma-usa-staples/"
   },
   {
     "name": "Best Buy (South Bay)",
@@ -56,9 +58,12 @@
     "lng": -71.06089,
     "address": "14 Allstate Rd, Dorchester, MA 02125",
     "categories": [
-      "ewaste_small"
+      "ewaste_small",
+      "battery_lithium",
+      "bulb_cfl",
+      "small_appliance"
     ],
-    "source": "https://www.boston.gov/sites/default/files/file/2025/02/Boston%27s%20Circular%20Economy%20Directory_1.pdf"
+    "source": "https://recyclesmartma.org/location/best-buy-3/"
   },
   {
     "name": "The Home Depot (West Roxbury)",
@@ -69,7 +74,7 @@
       "battery_lithium",
       "bulb_cfl"
     ],
-    "source": "https://www.boston.gov/sites/default/files/file/2025/02/Boston%27s%20Circular%20Economy%20Directory_1.pdf"
+    "source": "https://ecoactions.homedepot.com/blog/projects/recycle-rechargeable-batteries-the-home-depot/"
   },
   {
     "name": "The Home Depot (South Bay)",
@@ -80,38 +85,7 @@
       "battery_lithium",
       "bulb_cfl"
     ],
-    "source": "https://www.boston.gov/sites/default/files/file/2025/02/Boston%27s%20Circular%20Economy%20Directory_1.pdf"
-  },
-  {
-    "name": "Ace Hardware (Beacon Hill)",
-    "lat": 42.35743,
-    "lng": -71.07031,
-    "address": "54 Charles St, Boston, MA 02108",
-    "categories": [
-      "battery_lithium"
-    ],
-    "source": "https://www.boston.gov/sites/default/files/file/2025/02/Boston%27s%20Circular%20Economy%20Directory_1.pdf"
-  },
-  {
-    "name": "Ace Hardware (Charlestown)",
-    "lat": 42.37563,
-    "lng": -71.06519,
-    "address": "9 Austin St, Charlestown, MA 02129",
-    "categories": [
-      "battery_lithium"
-    ],
-    "source": "https://www.boston.gov/sites/default/files/file/2025/02/Boston%27s%20Circular%20Economy%20Directory_1.pdf"
-  },
-  {
-    "name": "Ace Hardware (Allston)",
-    "lat": 42.35504,
-    "lng": -71.13234,
-    "address": "22 Harvard Ave, Allston, MA 02134",
-    "categories": [
-      "battery_lithium",
-      "bulb_cfl"
-    ],
-    "source": "https://www.boston.gov/sites/default/files/file/2025/02/Boston%27s%20Circular%20Economy%20Directory_1.pdf"
+    "source": "https://recyclesmartma.org/location/home-depot-boston/"
   },
   {
     "name": "Apple Back Bay",
@@ -160,10 +134,11 @@
     "address": "1010 Harrison Ave, Boston, MA 02119",
     "categories": [
       "ewaste_small",
+      "ewaste_charger_cable",
       "small_appliance",
       "textile"
     ],
-    "source": "https://www.boston.gov/sites/default/files/file/2025/02/Boston%27s%20Circular%20Economy%20Directory_1.pdf"
+    "source": "https://goodwillmass.org/what-to-donate/"
   },
   {
     "name": "Goodwill (Allston/Brighton)",
@@ -172,10 +147,11 @@
     "address": "965 Commonwealth Ave, Boston, MA 02215",
     "categories": [
       "ewaste_small",
+      "ewaste_charger_cable",
       "small_appliance",
       "textile"
     ],
-    "source": "https://www.boston.gov/sites/default/files/file/2025/02/Boston%27s%20Circular%20Economy%20Directory_1.pdf"
+    "source": "https://goodwillmass.org/what-to-donate/"
   },
   {
     "name": "Goodwill (Jamaica Plain)",
@@ -184,10 +160,11 @@
     "address": "678 Centre St, Jamaica Plain, MA 02130",
     "categories": [
       "ewaste_small",
+      "ewaste_charger_cable",
       "small_appliance",
       "textile"
     ],
-    "source": "https://www.boston.gov/sites/default/files/file/2025/02/Boston%27s%20Circular%20Economy%20Directory_1.pdf"
+    "source": "https://goodwillmass.org/what-to-donate/"
   },
   {
     "name": "The BYTE Shop",
