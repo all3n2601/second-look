@@ -10,7 +10,8 @@ import '../../core/models.dart';
 import '../../data/scan_api.dart';
 import '../../providers.dart';
 import '../../theme/tokens.dart';
-import '../result/result_screen.dart';
+import '../result/result_args.dart';
+import '../shared/kind_icon.dart';
 import 'camera_gateway.dart';
 
 const Color _camBackground = Color(0xFF0E1411);
@@ -27,7 +28,9 @@ final recentScansProvider =
   }
 });
 
-enum _CameraStatus { starting, ready, denied, paused }
+/// [released] means we gave the camera back on purpose (app backgrounded, or
+/// another tab/route is on top) and will restart it on return.
+enum _CameraStatus { starting, ready, denied, released }
 
 class ScanScreen extends ConsumerStatefulWidget {
   const ScanScreen({super.key});
@@ -49,6 +52,14 @@ class _ScanScreenState extends ConsumerState<ScanScreen>
   bool _identifying = false;
   Uint8List? _frozenFrame;
 
+  // The camera runs only while the app is in the foreground and this screen
+  // is the visible destination (its tab is selected and no route is pushed on
+  // top). The indexed stack keeps the screen mounted in every other case.
+  bool _foreground = true;
+  bool _visible = true;
+  bool _wantCamera = true;
+  GoRouter? _router;
+
   @override
   void initState() {
     super.initState();
@@ -57,34 +68,94 @@ class _ScanScreenState extends ConsumerState<ScanScreen>
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final router = GoRouter.maybeOf(context);
+    if (!identical(router, _router)) {
+      _router?.routerDelegate.removeListener(_onRouteChanged);
+      _router = router;
+      router?.routerDelegate.addListener(_onRouteChanged);
+      _onRouteChanged();
+    }
+  }
+
+  @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _router?.routerDelegate.removeListener(_onRouteChanged);
     _initGeneration++;
     _camera.dispose();
     super.dispose();
   }
 
-  Future<void> _startCamera() async {
-    final generation = ++_initGeneration;
-    if (mounted) setState(() => _status = _CameraStatus.starting);
-    final ok = await _camera.init();
-    if (!mounted || generation != _initGeneration) return;
-    setState(() => _status = ok ? _CameraStatus.ready : _CameraStatus.denied);
+  void _onRouteChanged() {
+    final router = _router;
+    if (router == null || !mounted) return;
+    // `.last` is the top-most match, including routes pushed on top
+    // (`uri` keeps the location that was last navigated to with go()).
+    final matches = router.routerDelegate.currentConfiguration;
+    final visible =
+        matches.isNotEmpty && matches.last.matchedLocation == '/scan';
+    if (visible == _visible) return;
+    _visible = visible;
+    _syncCamera();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     // Only `paused`: iOS shows its permission prompt as `inactive`, which
     // must not tear down a camera that is still starting.
-    if (state == AppLifecycleState.paused && _status == _CameraStatus.ready) {
-      _initGeneration++;
-      _camera.dispose();
-      setState(() => _status = _CameraStatus.paused);
-    } else if (state == AppLifecycleState.resumed &&
-        (_status == _CameraStatus.paused || _status == _CameraStatus.denied)) {
-      // Also retries after the user granted access in Settings.
-      _startCamera();
+    if (state == AppLifecycleState.paused) {
+      _foreground = false;
+    } else if (state == AppLifecycleState.resumed) {
+      _foreground = true;
+    } else {
+      return;
     }
+    _syncCamera();
+  }
+
+  /// Starts or releases the camera when "should it run" changes.
+  void _syncCamera() {
+    final want = _visible && _foreground;
+    if (want == _wantCamera) return;
+    _wantCamera = want;
+    if (want) {
+      switch (_status) {
+        case _CameraStatus.released:
+          _startCamera();
+        // Retry quietly: the "Camera is off" page stays up until init
+        // actually succeeds (also covers granting access in Settings).
+        case _CameraStatus.denied:
+          _startCamera(quiet: true);
+        case _CameraStatus.starting || _CameraStatus.ready:
+          break;
+      }
+    } else if (_status == _CameraStatus.ready ||
+        (_status == _CameraStatus.starting && !_visible)) {
+      // A start that is only interrupted by the app pausing is left alone:
+      // on Android the permission prompt pauses the app mid-init.
+      _releaseCamera();
+    }
+  }
+
+  Future<void> _startCamera({bool quiet = false}) async {
+    final generation = ++_initGeneration;
+    if (!quiet && mounted) setState(() => _status = _CameraStatus.starting);
+    final ok = await _camera.init();
+    if (!mounted || generation != _initGeneration) return;
+    setState(() => _status = ok ? _CameraStatus.ready : _CameraStatus.denied);
+  }
+
+  void _releaseCamera() {
+    _initGeneration++;
+    setState(() => _status = _CameraStatus.released);
+    // Dispose after this frame has removed the preview from the tree, so the
+    // preview never renders a disposed controller. Skipped if a restart was
+    // requested in the meantime (init replaces the old controller itself).
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _status == _CameraStatus.released) _camera.dispose();
+    });
   }
 
   Future<void> _onShutter() async {
@@ -106,25 +177,39 @@ class _ScanScreenState extends ConsumerState<ScanScreen>
     setState(() => _frozenFrame = bytes);
 
     ScanOutcome outcome;
+    ScanApi? api;
     try {
-      final api = await ref.read(scanApiProvider.future);
-      outcome = await api.identify(bytes);
+      api = await ref.read(scanApiProvider.future);
     } catch (_) {
-      outcome = const ScanOutcome.failed(ScanFailure.offline);
+      // Our own setup failed (e.g. the rule book did not load). Not the
+      // user's connection, so do not report it as offline.
+      api = null;
+    }
+    if (api == null) {
+      outcome = const ScanOutcome.failed(ScanFailure.unrecognized);
+    } else {
+      try {
+        outcome = await api.identify(bytes);
+      } catch (_) {
+        outcome = const ScanOutcome.failed(ScanFailure.offline);
+      }
     }
     if (!mounted) return;
-    setState(() {
-      _identifying = false;
-      _frozenFrame = null;
-    });
 
     final result = outcome.result;
     final args = result != null
         ? ResultArgs(scan: result)
         : ResultArgs(failure: outcome.failure ?? ScanFailure.unrecognized);
     ref.invalidate(recentScansProvider);
+    // The frozen frame and progress stay up under the route transition; they
+    // are cleared only once the result route has been popped.
     await context.push('/result', extra: args);
-    if (mounted) ref.invalidate(recentScansProvider);
+    if (!mounted) return;
+    setState(() {
+      _identifying = false;
+      _frozenFrame = null;
+    });
+    ref.invalidate(recentScansProvider);
   }
 
   @override
@@ -155,7 +240,7 @@ class _ScanScreenState extends ConsumerState<ScanScreen>
               errorBuilder: (_, _, _) => const SizedBox.shrink(),
             ),
           ),
-        if (!ready)
+        if (_status == _CameraStatus.starting)
           const Center(child: CircularProgressIndicator(color: Tokens.paper)),
         SafeArea(
           child: Stack(
@@ -172,11 +257,13 @@ class _ScanScreenState extends ConsumerState<ScanScreen>
                 top: 14,
                 left: 0,
                 right: 0,
-                child: Center(child: _HintPill(
-                  text: _identifying
-                      ? 'Identifying…'
-                      : "Point at something you're about to throw out",
-                )),
+                child: Center(
+                  child: _HintPill(
+                    text: _identifying
+                        ? 'Identifying…'
+                        : "Point at something you're about to throw out",
+                  ),
+                ),
               ),
               Positioned(
                 left: 0,
@@ -416,7 +503,7 @@ class _RecentStrip extends ConsumerWidget {
     final rules = ref.watch(ruleBookProvider).value;
 
     return SizedBox(
-      height: 44,
+      height: 48,
       child: Row(
         children: [
           const Padding(
@@ -434,7 +521,7 @@ class _RecentStrip extends ConsumerWidget {
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
               itemCount: scans.length,
-              separatorBuilder: (_, _) => const SizedBox(width: 8),
+              separatorBuilder: (_, _) => const SizedBox(width: 4),
               itemBuilder: (context, i) {
                 final scan = scans[i];
                 final options = decide(scan, rules?.byId(scan.categoryId));
@@ -472,37 +559,36 @@ class _MiniTile extends StatelessWidget {
     return Semantics(
       button: true,
       label: '${scan.itemName}, open result',
+      // 48 dp tap target around the 44 dp visual tile.
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
-        child: Container(
-          width: 44,
-          height: 44,
-          decoration: BoxDecoration(
-            color: const Color(0xFF222B26),
-            borderRadius: BorderRadius.circular(4),
-            border: Border(
-              bottom: BorderSide(
-                color: tier == null ? Tokens.ink : Tokens.tierColor(tier!),
-                width: 4,
+        child: SizedBox(
+          width: 48,
+          height: 48,
+          child: Center(
+            child: Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                color: const Color(0xFF222B26),
+                borderRadius: BorderRadius.circular(4),
+                border: Border(
+                  bottom: BorderSide(
+                    color: tier == null ? Tokens.ink : Tokens.tierColor(tier!),
+                    width: 4,
+                  ),
+                ),
               ),
+              alignment: Alignment.center,
+              child: Icon(kindIcon(scan.kind), size: 24, color: Tokens.paper),
             ),
           ),
-          alignment: Alignment.center,
-          child: Icon(kindIcon(scan.kind), size: 24, color: Tokens.paper),
         ),
       ),
     );
   }
 }
-
-/// Pictogram stand-in per item kind (the design uses per-item drawings).
-IconData kindIcon(ItemKind kind) => switch (kind) {
-      ItemKind.food => Icons.restaurant,
-      ItemKind.hazardous => Icons.warning_amber_rounded,
-      ItemKind.object => Icons.inventory_2_outlined,
-      ItemKind.unknown => Icons.help_outline,
-    };
 
 /// "Camera is off": no dead end, the list is one tap away.
 class _CameraOff extends StatelessWidget {

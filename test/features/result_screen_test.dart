@@ -5,7 +5,7 @@ import 'package:second_look/app.dart';
 import 'package:second_look/core/disposal_rules.dart';
 import 'package:second_look/core/models.dart';
 import 'package:second_look/data/scan_api.dart';
-import 'package:second_look/features/result/result_screen.dart';
+import 'package:second_look/features/result/result_args.dart';
 import 'package:second_look/providers.dart';
 import 'package:second_look/theme/tokens.dart';
 import 'package:second_look/widgets/stamp_badge.dart';

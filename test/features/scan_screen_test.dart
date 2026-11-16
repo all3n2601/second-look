@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:second_look/app.dart';
+import 'package:go_router/go_router.dart';
 import 'package:second_look/data/scan_api.dart';
 import 'package:second_look/data/scan_cache.dart';
 import 'package:second_look/features/scan/camera_gateway.dart';
@@ -111,5 +112,145 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('recent-tile-1')));
     await tester.pumpAndSettle();
     expect(find.text('Lithium-ion battery'), findsOneWidget);
+  });
+
+  testWidgets('capture failure resets the identifying state and shows a '
+      'snackbar', (tester) async {
+    final camera = FakeCameraGateway(captureThrows: true);
+    final api = FakeScanApi();
+    await tester.pumpWidget(_app(camera: camera, api: api));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(ScanScreen.shutterKey));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+
+    expect(camera.captures, 1);
+    expect(api.calls, 0);
+    expect(find.text("Couldn't take the photo. Try again."), findsOneWidget);
+    expect(find.text('Identifying…'), findsNothing);
+    expect(find.byKey(ScanScreen.progressKey), findsNothing);
+
+    // Back to idle: the shutter works again.
+    await tester.pump(const Duration(seconds: 5));
+    await tester.tap(find.byKey(ScanScreen.shutterKey));
+    await tester.pump();
+    expect(camera.captures, 2);
+  });
+
+  testWidgets('a scan service that fails to load is not reported as offline',
+      (tester) async {
+    final rules = loadRuleBook();
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        cameraGatewayProvider.overrideWithValue(FakeCameraGateway()),
+        ruleBookProvider.overrideWith((ref) => rules),
+        scanCacheProvider.overrideWithValue(InMemoryScanCache()),
+        scanApiProvider.overrideWith((ref) async => throw StateError('boom')),
+      ],
+      child: const SecondLookApp(),
+    ));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(ScanScreen.shutterKey));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('result-no-scan')), findsOneWidget);
+    expect(find.textContaining("couldn't tell what that is"), findsOneWidget);
+    expect(find.textContaining('offline'), findsNothing);
+  });
+
+  group('camera is released when Scan is not the visible destination', () {
+    Future<void> openRecent(WidgetTester tester) async {
+      await tester.tap(find.byKey(const ValueKey('recent-tile-0')));
+      await tester.pumpAndSettle();
+    }
+
+    Future<InMemoryScanCache> seeded() async {
+      final cache = InMemoryScanCache();
+      await cache.put('a', batteryScan);
+      return cache;
+    }
+
+    testWidgets('pushed route: dispose on push, no init while on top, '
+        'init on return', (tester) async {
+      final camera = FakeCameraGateway();
+      await tester.pumpWidget(_app(camera: camera, cache: await seeded()));
+      await tester.pumpAndSettle();
+      expect(camera.inits, 1);
+      expect(camera.disposals, 0);
+
+      await openRecent(tester);
+      expect(find.text('Lithium-ion battery'), findsOneWidget);
+      expect(camera.disposals, 1);
+      expect(camera.inits, 1, reason: 'no init while /result is on top');
+
+      tester.element(find.text('Lithium-ion battery')).pop();
+      await tester.pumpAndSettle();
+      expect(camera.inits, 2);
+      expect(find.byKey(ScanScreen.shutterKey), findsOneWidget);
+    });
+
+    testWidgets('Impact tab: dispose on switch, init on return',
+        (tester) async {
+      final camera = FakeCameraGateway();
+      await tester.pumpWidget(_app(camera: camera));
+      await tester.pumpAndSettle();
+      expect(camera.inits, 1);
+
+      final nav = find.byType(NavigationBar);
+      await tester.tap(find.descendant(of: nav, matching: find.text('Impact')));
+      await tester.pumpAndSettle();
+      expect(camera.disposals, 1);
+      expect(camera.inits, 1);
+
+      await tester.tap(find.descendant(of: nav, matching: find.text('Scan')));
+      await tester.pumpAndSettle();
+      expect(camera.inits, 2);
+      expect(camera.disposals, 1);
+    });
+
+    testWidgets('identifying state survives a push mid-identify',
+        (tester) async {
+      final camera = FakeCameraGateway();
+      final api = FakeScanApi();
+      await tester.pumpWidget(
+          _app(camera: camera, api: api, cache: await seeded()));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(ScanScreen.shutterKey));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(find.text('Identifying…'), findsOneWidget);
+
+      // User switches tab mid-identify: camera is released, state kept.
+      final nav = find.byType(NavigationBar);
+      await tester.tap(find.descendant(of: nav, matching: find.text('Impact')));
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(camera.disposals, 1);
+      await tester.tap(find.descendant(of: nav, matching: find.text('Scan')));
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.text('Identifying…'), findsOneWidget);
+      expect(find.byKey(ScanScreen.progressKey), findsOneWidget);
+    });
+
+    testWidgets('denied page does not flicker to a spinner when revisited',
+        (tester) async {
+      final camera = FakeCameraGateway(initResult: false);
+      await tester.pumpWidget(_app(camera: camera));
+      await tester.pumpAndSettle();
+      expect(find.text('Camera is off'), findsOneWidget);
+
+      await tester.tap(find.text('Pick from list'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('result-no-scan')), findsOneWidget);
+
+      tester.element(find.byKey(const ValueKey('result-no-scan'))).pop();
+      await tester.pump();
+      // Retried quietly: still the denied page, never a spinner.
+      expect(camera.inits, 2);
+      expect(find.text('Camera is off'), findsOneWidget);
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+    });
   });
 }

@@ -8,16 +8,8 @@ import '../../data/scan_api.dart';
 import '../../providers.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/stamp_badge.dart';
-import '../scan/scan_screen.dart' show kindIcon;
-
-/// What the result screen shows: a usable [scan], a [failure] explaining why
-/// there is none, or neither (the user chose "Pick from list").
-class ResultArgs {
-  const ResultArgs({this.scan, this.failure});
-
-  final ScanResult? scan;
-  final ScanFailure? failure;
-}
+import '../shared/kind_icon.dart';
+import 'result_args.dart';
 
 class ResultScreen extends ConsumerWidget {
   const ResultScreen({super.key, required this.args});

@@ -3,18 +3,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import 'core/models.dart';
+import 'features/result/result_args.dart';
 import 'features/result/result_screen.dart';
 import 'features/scan/scan_screen.dart';
 import 'theme/app_theme.dart';
 
-final GlobalKey<NavigatorState> _rootNavigatorKey =
-    GlobalKey<NavigatorState>(debugLabel: 'root');
-
 /// Builds the app router. Tests build their own with a different
 /// [initialLocation] / [initialExtra].
 GoRouter buildRouter({String initialLocation = '/scan', Object? initialExtra}) {
+  final rootNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'root');
   return GoRouter(
-    navigatorKey: _rootNavigatorKey,
+    navigatorKey: rootNavigatorKey,
     initialLocation: initialLocation,
     initialExtra: initialExtra,
     routes: [
@@ -45,7 +44,7 @@ GoRouter buildRouter({String initialLocation = '/scan', Object? initialExtra}) {
       // placeholder pages.
       GoRoute(
         path: '/result',
-        parentNavigatorKey: _rootNavigatorKey,
+        parentNavigatorKey: rootNavigatorKey,
         builder: (context, state) => ResultScreen(
           args: state.extra is ResultArgs
               ? state.extra as ResultArgs
@@ -54,7 +53,7 @@ GoRouter buildRouter({String initialLocation = '/scan', Object? initialExtra}) {
       ),
       GoRoute(
         path: '/toss',
-        parentNavigatorKey: _rootNavigatorKey,
+        parentNavigatorKey: rootNavigatorKey,
         builder: (context, state) => _PlaceholderPage(
           title: 'Toss',
           detail: state.uri.queryParameters['rule'] ?? '',
@@ -62,7 +61,7 @@ GoRouter buildRouter({String initialLocation = '/scan', Object? initialExtra}) {
       ),
       GoRoute(
         path: '/give',
-        parentNavigatorKey: _rootNavigatorKey,
+        parentNavigatorKey: rootNavigatorKey,
         builder: (context, state) => _PlaceholderPage(
           title: 'Give',
           detail: state.extra is ScanResult
@@ -72,7 +71,7 @@ GoRouter buildRouter({String initialLocation = '/scan', Object? initialExtra}) {
       ),
       GoRoute(
         path: '/use',
-        parentNavigatorKey: _rootNavigatorKey,
+        parentNavigatorKey: rootNavigatorKey,
         builder: (context, state) => _PlaceholderPage(
           title: 'Use',
           detail: state.extra is ScanResult

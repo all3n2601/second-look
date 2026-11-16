@@ -30,9 +30,36 @@ class CameraPackageGateway implements CameraGateway {
   /// dispose releases its controller instead of leaking it.
   int _generation = 0;
 
+  /// Camera work (init and release) runs strictly one after another, so a
+  /// re-init never overlaps the previous controller's teardown.
+  Future<void> _queue = Future<void>.value();
+
+  Future<T> _serialize<T>(Future<T> Function() work) {
+    final result = _queue.then((_) => work());
+    _queue = result.then<void>((_) {}, onError: (Object _) {});
+    return result;
+  }
+
+  Future<void> _release(CameraController? controller) async {
+    if (controller == null) return;
+    try {
+      await controller.dispose();
+    } catch (_) {}
+  }
+
   @override
-  Future<bool> init() async {
+  Future<bool> init() {
     final generation = ++_generation;
+    return _serialize(() => _init(generation));
+  }
+
+  Future<bool> _init(int generation) async {
+    // Disposed (or re-inited) before this turn came up.
+    if (generation != _generation) return false;
+    final stale = _controller;
+    _controller = null;
+    await _release(stale);
+
     CameraController? controller;
     try {
       final cameras = await availableCameras();
@@ -49,16 +76,14 @@ class CameraPackageGateway implements CameraGateway {
       );
       await controller.initialize();
       if (generation != _generation) {
-        await controller.dispose();
+        await _release(controller);
         return false;
       }
       _controller = controller;
       return true;
     } catch (_) {
       // CameraException (denied, restricted, in use) or anything else.
-      try {
-        await controller?.dispose();
-      } catch (_) {}
+      await _release(controller);
       return false;
     }
   }
@@ -99,7 +124,7 @@ class CameraPackageGateway implements CameraGateway {
     _generation++;
     final controller = _controller;
     _controller = null;
-    controller?.dispose();
+    if (controller != null) _serialize(() => _release(controller));
   }
 }
 
