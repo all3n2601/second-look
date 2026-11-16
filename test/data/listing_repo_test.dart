@@ -25,6 +25,10 @@ Listing _l(
   isDemo: demo,
 );
 
+/// Synchronous photo preparer: no isolates under the test clock.
+ListingRepo _repo(ListingStore store) =>
+    ListingRepo(store, photoPreparer: (b) async => preparePhotoJpeg(b));
+
 Uint8List _jpeg(int w, int h) =>
     Uint8List.fromList(img.encodeJpg(img.Image(width: w, height: h)));
 
@@ -40,7 +44,7 @@ void main() {
           _l('other', 'Other category', category: 'lamps'),
         ],
       );
-      final repo = ListingRepo(store);
+      final repo = _repo(store);
 
       final found = await repo.nearby(
         categoryId: 'cables',
@@ -53,7 +57,7 @@ void main() {
     });
 
     test('a claimed listing no longer appears in nearby', () async {
-      final repo = ListingRepo(
+      final repo = _repo(
         FakeListingStore(listings: [_l('a', 'A'), _l('b', 'B', dLat: 0.001)]),
       );
       expect(
@@ -70,7 +74,7 @@ void main() {
     });
 
     test('sorts by distance even if the store does not', () async {
-      final repo = ListingRepo(_UnsortedStore());
+      final repo = _repo(_UnsortedStore());
       final found = await repo.nearby(
         categoryId: 'cables',
         lat: _lat,
@@ -82,9 +86,8 @@ void main() {
     test('fails soft to an empty list when the store fails', () async {
       final store = FakeListingStore(listings: [_l('a', 'A')])
         ..failNearby = true;
-      final found = await ListingRepo(
-        store,
-      ).nearby(categoryId: 'cables', lat: _lat, lng: _lng);
+      final found = await _repo(store)
+          .nearby(categoryId: 'cables', lat: _lat, lng: _lng);
       expect(found, isEmpty);
     });
   });
@@ -93,7 +96,7 @@ void main() {
     test(
       'claiming the same listing twice from one device returns alreadyClaimed',
       () async {
-        final repo = ListingRepo(FakeListingStore(listings: [_l('a', 'A')]));
+        final repo = _repo(FakeListingStore(listings: [_l('a', 'A')]));
         expect(
           await repo.claim(listingId: 'a', deviceId: 'dev-1'),
           ClaimResult.claimed,
@@ -106,7 +109,7 @@ void main() {
     );
 
     test('another device gets unavailable once it is claimed', () async {
-      final repo = ListingRepo(FakeListingStore(listings: [_l('a', 'A')]));
+      final repo = _repo(FakeListingStore(listings: [_l('a', 'A')]));
       await repo.claim(listingId: 'a', deviceId: 'dev-1');
       expect(
         await repo.claim(listingId: 'a', deviceId: 'dev-2'),
@@ -118,7 +121,7 @@ void main() {
       final store = FakeListingStore(listings: [_l('a', 'A')])
         ..failClaim = true;
       expect(
-        () => ListingRepo(store).claim(listingId: 'a', deviceId: 'dev-1'),
+        () => _repo(store).claim(listingId: 'a', deviceId: 'dev-1'),
         throwsA(isA<ListingsUnavailable>()),
       );
     });
@@ -136,7 +139,7 @@ void main() {
   group('create', () {
     test('inserts a listing with the device id and category', () async {
       final store = FakeListingStore();
-      final outcome = await ListingRepo(store).create(
+      final outcome = await _repo(store).create(
         deviceId: 'dev-1',
         title: '  USB-C cable ',
         categoryId: 'cables',
@@ -159,7 +162,7 @@ void main() {
 
     test('downscales the photo to 1024 px JPEG before upload', () async {
       final store = FakeListingStore();
-      final outcome = await ListingRepo(store).create(
+      final outcome = await _repo(store).create(
         deviceId: 'dev-1',
         title: 'Lamp',
         categoryId: 'lamps',
@@ -176,7 +179,7 @@ void main() {
     });
 
     test('does not upscale a small photo', () async {
-      final out = downscaleJpeg(_jpeg(200, 100))!;
+      final out = preparePhotoJpeg(_jpeg(200, 100))!;
       final decoded = img.decodeJpg(out)!;
       expect(decoded.width, 200);
       expect(decoded.height, 100);
@@ -184,7 +187,7 @@ void main() {
 
     test('creates without a photo when the upload fails', () async {
       final store = FakeListingStore()..failUpload = true;
-      final outcome = await ListingRepo(store).create(
+      final outcome = await _repo(store).create(
         deviceId: 'dev-1',
         title: 'Lamp',
         categoryId: 'lamps',
@@ -199,7 +202,7 @@ void main() {
 
     test('creates without a photo when the bytes are not an image', () async {
       final store = FakeListingStore();
-      final outcome = await ListingRepo(store).create(
+      final outcome = await _repo(store).create(
         deviceId: 'dev-1',
         title: 'Lamp',
         categoryId: 'lamps',
@@ -216,7 +219,7 @@ void main() {
     test('a store failure surfaces as ListingsUnavailable', () async {
       final store = FakeListingStore()..failInsert = true;
       expect(
-        () => ListingRepo(store).create(
+        () => _repo(store).create(
           deviceId: 'dev-1',
           title: 'Lamp',
           categoryId: 'lamps',
@@ -231,6 +234,135 @@ void main() {
           ),
         ),
       );
+    });
+  });
+
+  group('photo privacy and orientation', () {
+    test('strips EXIF including GPS, and resizes', () {
+      final input = _jpegWithGps(2000, 1000);
+
+      // Precondition: the fixture really carries GPS (otherwise this test
+      // proves nothing). It is also visible in the raw bytes.
+      final before = img.decodeJpg(input)!;
+      expect(before.exif.gpsIfd.containsKey(0x0002), isTrue);
+      expect(before.exif.gpsIfd.containsKey(0x0004), isTrue);
+      expect(_hasExifSegment(input), isTrue);
+
+      final out = preparePhotoJpeg(input)!;
+
+      expect(_hasExifSegment(out), isFalse);
+      final after = img.decodeJpg(out)!;
+      expect(after.width, 1024);
+      expect(after.hasExif && !after.exif.isEmpty, isFalse);
+      expect(after.exif.gpsIfd.isEmpty, isTrue);
+      expect(after.exif.imageIfd.containsKey(0x010F), isFalse); // Make
+    });
+
+    test('strips EXIF from a photo that needs no resizing', () {
+      final out = preparePhotoJpeg(_jpegWithGps(200, 100))!;
+      expect(_hasExifSegment(out), isFalse);
+      expect(img.decodeJpg(out)!.exif.gpsIfd.isEmpty, isTrue);
+    });
+
+    test('bakes orientation into the pixels before dropping it', () {
+      // 80x40: left half red, right half blue, tagged "rotate 90 clockwise"
+      // (orientation 6). Upright, red must be on top and blue at the bottom.
+      final src = img.Image(width: 80, height: 40);
+      for (final p in src) {
+        p.setRgb(p.x < 40 ? 255 : 0, 0, p.x < 40 ? 0 : 255);
+      }
+      src.exif.imageIfd.orientation = 6;
+      final input = Uint8List.fromList(img.encodeJpg(src, quality: 95));
+
+      final out = preparePhotoJpeg(input)!;
+      final result = img.decodeJpg(out)!;
+
+      expect(result.width, 40);
+      expect(result.height, 80);
+      final top = result.getPixel(20, 10);
+      final bottom = result.getPixel(20, 70);
+      expect(top.r, greaterThan(200));
+      expect(top.b, lessThan(60));
+      expect(bottom.b, greaterThan(200));
+      expect(bottom.r, lessThan(60));
+      expect(result.exif.imageIfd.hasOrientation, isFalse);
+      expect(_hasExifSegment(out), isFalse);
+    });
+
+    test('the default preparer (background isolate) strips GPS too', () async {
+      final store = FakeListingStore();
+      await ListingRepo(store).create(
+        deviceId: 'dev-1',
+        title: 'Lamp',
+        categoryId: 'lamps',
+        lat: _lat,
+        lng: _lng,
+        photo: _jpegWithGps(1500, 900),
+      );
+
+      final sent = store.uploadedBytes.single;
+      expect(_hasExifSegment(sent), isFalse);
+      expect(img.decodeJpg(sent)!.width, 1024);
+    });
+  });
+
+  group('title', () {
+    test('is trimmed and cut to 120 code points', () async {
+      final store = FakeListingStore();
+      await _repo(store).create(
+        deviceId: 'd',
+        title: '  ${'a' * 130}  ',
+        categoryId: 'c',
+        lat: _lat,
+        lng: _lng,
+      );
+      expect(store.inserts.single.title, 'a' * 120);
+    });
+
+    test('never splits an emoji at the boundary', () async {
+      final store = FakeListingStore();
+      // 119 letters, then an emoji (2 UTF-16 units, 1 code point), then more.
+      await _repo(store).create(
+        deviceId: 'd',
+        title: '${'a' * 119}\u{1F600}bbb',
+        categoryId: 'c',
+        lat: _lat,
+        lng: _lng,
+      );
+      final saved = store.inserts.single.title;
+      expect(saved.runes.length, 120);
+      expect(saved.endsWith('\u{1F600}'), isTrue);
+      // Every UTF-16 unit is well formed (no lone surrogate).
+      expect(() => Uri.encodeComponent(saved), returnsNormally);
+    });
+
+    test('an emoji straddling the limit is dropped whole, not halved', () {
+      final clamped = clampTitle('${'a' * 120}\u{1F600}');
+      expect(clamped, 'a' * 120);
+    });
+
+    test('an empty or blank title is rejected, not a network error', () async {
+      final store = FakeListingStore();
+      for (final t in ['', '   ', '\n\t']) {
+        await expectLater(
+          _repo(store).create(
+            deviceId: 'd',
+            title: t,
+            categoryId: 'c',
+            lat: _lat,
+            lng: _lng,
+          ),
+          throwsA(
+            isA<InvalidListing>().having(
+              (e) => e.message,
+              'message',
+              'Add a title for your item.',
+            ),
+          ),
+        );
+      }
+      expect(store.inserts, isEmpty);
+      expect(store.uploads, isEmpty);
     });
   });
 
@@ -306,4 +438,42 @@ class _UnsortedStore extends FakeListingStore {
       distanceMeters: 400,
     ),
   ];
+}
+
+/// True when [bytes] contain a JPEG APP1 "Exif" segment.
+bool _hasExifSegment(Uint8List bytes) {
+  for (var i = 0; i + 9 < bytes.length; i++) {
+    if (bytes[i] == 0xFF &&
+        bytes[i + 1] == 0xE1 &&
+        bytes[i + 4] == 0x45 && // E
+        bytes[i + 5] == 0x78 && // x
+        bytes[i + 6] == 0x69 && // i
+        bytes[i + 7] == 0x66) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/// A JPEG whose EXIF carries a GPS IFD (Boston) plus camera make/model,
+/// built with the image package's own EXIF writer.
+Uint8List _jpegWithGps(int w, int h) {
+  final image = img.Image(width: w, height: h);
+  image.exif.imageIfd['Make'] = 'TestCam';
+  image.exif.imageIfd['Model'] = 'Secret 9000';
+  final gps = image.exif.gpsIfd;
+  // Typed values: the map setters ignore plain lists for GPS tags.
+  gps.data[0x0001] = img.IfdValueAscii('N'); // GPSLatitudeRef
+  gps.data[0x0002] = img.IfdValueRational.list([
+    img.Rational(42, 1),
+    img.Rational(20, 1),
+    img.Rational(23, 1),
+  ]); // GPSLatitude (deg, min, sec)
+  gps.data[0x0003] = img.IfdValueAscii('W'); // GPSLongitudeRef
+  gps.data[0x0004] = img.IfdValueRational.list([
+    img.Rational(71, 1),
+    img.Rational(5, 1),
+    img.Rational(21, 1),
+  ]); // GPSLongitude
+  return Uint8List.fromList(img.encodeJpg(image));
 }

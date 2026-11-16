@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show compute;
 import 'package:image/image.dart' as img;
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
@@ -10,6 +11,10 @@ const String kListingPhotosBucket = 'listing-photos';
 const int kMaxPhotoSide = 1024;
 const int kPhotoJpegQuality = 80;
 const double kDefaultNearbyRadiusMeters = 3000;
+
+/// Matches `length(title) <= 120` in the `listings_insert` policy (Postgres
+/// counts characters, i.e. code points).
+const int kMaxTitleLength = 120;
 
 /// Backstop so a stalled connection cannot hold the UI busy forever.
 const Duration kListingTimeout = Duration(seconds: 15);
@@ -23,6 +28,26 @@ class ListingsUnavailable implements Exception {
 
   @override
   String toString() => 'ListingsUnavailable';
+}
+
+/// The listing itself is not valid (for example an empty title). [message] is
+/// safe to show to the user.
+class InvalidListing implements Exception {
+  const InvalidListing(this.message);
+
+  final String message;
+
+  @override
+  String toString() => 'InvalidListing: $message';
+}
+
+/// Trims [text] and cuts it to at most [max] code points (not UTF-16 units, so
+/// an emoji is never split into a lone surrogate).
+String clampTitle(String text, {int max = kMaxTitleLength}) {
+  final trimmed = text.trim();
+  final runes = trimmed.runes;
+  if (runes.length <= max) return trimmed;
+  return String.fromCharCodes(runes.take(max)).trimRight();
 }
 
 /// Result of [ListingRepo.create].
@@ -44,25 +69,41 @@ ClaimResult parseClaimResult(Object? value) => switch (value) {
   _ => ClaimResult.unavailable,
 };
 
-/// Decodes [bytes] (any common image format), applies EXIF orientation,
-/// scales so the longer side is at most [maxSide] (never upscales) and
-/// re-encodes as JPEG. Returns null when [bytes] is not a decodable image.
-Uint8List? downscaleJpeg(
-  Uint8List bytes, {
-  int maxSide = kMaxPhotoSide,
-  int quality = kPhotoJpegQuality,
-}) {
+/// Prepares a photo for the public bucket: decodes [bytes] (any common image
+/// format), bakes EXIF orientation into the pixels, scales so the longer side
+/// is at most [maxSide] (never upscales) and re-encodes as JPEG.
+///
+/// All metadata is removed: the photo goes to a world-readable bucket, and
+/// camera photos can carry GPS coordinates in EXIF. `bakeOrientation` and
+/// `copyResize` both copy EXIF, so it is cleared explicitly before encoding
+/// (and the ICC profile with it). Returns null when [bytes] is not a
+/// decodable image.
+///
+/// Top-level so it can run on a background isolate ([compute]).
+Uint8List? preparePhotoJpeg(Uint8List bytes) {
   final decoded = img.decodeImage(bytes);
   if (decoded == null) return null;
   var image = img.bakeOrientation(decoded);
   final longest = image.width > image.height ? image.width : image.height;
-  if (longest > maxSide) {
+  if (longest > kMaxPhotoSide) {
     image = image.width >= image.height
-        ? img.copyResize(image, width: maxSide)
-        : img.copyResize(image, height: maxSide);
+        ? img.copyResize(image, width: kMaxPhotoSide)
+        : img.copyResize(image, height: kMaxPhotoSide);
   }
-  return Uint8List.fromList(img.encodeJpg(image, quality: quality));
+  // Orientation is already in the pixels, so dropping it is safe.
+  image.exif = img.ExifData();
+  image.iccProfile = null;
+  return Uint8List.fromList(img.encodeJpg(image, quality: kPhotoJpegQuality));
 }
+
+/// Turns a picked photo into upload-ready bytes (null: not an image).
+typedef PhotoPreparer = Future<Uint8List?> Function(Uint8List bytes);
+
+/// Production preparer: [preparePhotoJpeg] on a background isolate. Tests
+/// inject `(b) async => preparePhotoJpeg(b)` (isolates do not mix with
+/// `testWidgets`' fake clock).
+Future<Uint8List?> preparePhotoOffUiIsolate(Uint8List bytes) =>
+    compute(preparePhotoJpeg, bytes);
 
 /// Thin seam over the backend so screens and the repo can be tested without
 /// Supabase. Implementations may throw anything; [ListingRepo] normalises.
@@ -95,9 +136,13 @@ abstract class ListingStore {
 /// What the screens use. Fails soft for reads and surfaces
 /// [ListingsUnavailable] for writes.
 class ListingRepo {
-  const ListingRepo(this.store);
+  const ListingRepo(
+    this.store, {
+    this.photoPreparer = preparePhotoOffUiIsolate,
+  });
 
   final ListingStore store;
+  final PhotoPreparer photoPreparer;
 
   /// Open listings of [categoryId] near the point, nearest first. Returns `[]`
   /// when the board cannot be reached, so the screen shows its empty state.
@@ -128,8 +173,9 @@ class ListingRepo {
 
   /// Creates a listing. A [photo] that cannot be downscaled or uploaded never
   /// blocks the listing: it is created without one and
-  /// [CreateOutcome.photoSkipped] is set. Throws [ListingsUnavailable] when
-  /// the listing itself cannot be saved.
+  /// [CreateOutcome.photoSkipped] is set. The title is trimmed and cut to
+  /// [kMaxTitleLength] code points; an empty one throws [InvalidListing].
+  /// Throws [ListingsUnavailable] when the listing itself cannot be saved.
   Future<CreateOutcome> create({
     required String deviceId,
     required String title,
@@ -138,11 +184,15 @@ class ListingRepo {
     required double lng,
     Uint8List? photo,
   }) async {
+    final cleanTitle = clampTitle(title);
+    if (cleanTitle.isEmpty) {
+      throw const InvalidListing('Add a title for your item.');
+    }
     String? photoUrl;
     var photoSkipped = false;
     if (photo != null) {
       try {
-        final jpeg = downscaleJpeg(photo);
+        final jpeg = await photoPreparer(photo);
         if (jpeg == null) throw const FormatException('not an image');
         photoUrl = await store
             .uploadPhoto(jpeg, deviceId)
@@ -156,7 +206,7 @@ class ListingRepo {
       final id = await store
           .insert(
             deviceId: deviceId,
-            title: title.trim(),
+            title: cleanTitle,
             categoryId: categoryId,
             lat: lat,
             lng: lng,

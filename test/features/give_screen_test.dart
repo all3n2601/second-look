@@ -10,6 +10,7 @@ import 'package:latlong2/latlong.dart';
 import 'package:second_look/app.dart';
 import 'package:second_look/core/models.dart';
 import 'package:second_look/data/dropoff_repo.dart';
+import 'package:second_look/data/listing_repo.dart';
 import 'package:second_look/data/photo_picker.dart';
 import 'package:second_look/features/give/give_screen.dart';
 import 'package:second_look/features/give/list_item_screen.dart';
@@ -65,7 +66,18 @@ DropOff _pantry({
   source: 'OpenStreetMap',
 );
 
-Uint8List _jpeg() => Uint8List.fromList(img.encodeJpg(img.Image(width: 64, height: 48)));
+ScanResult _scanNamed(String name) => ScanResult(
+  itemName: name,
+  kind: ItemKind.object,
+  categoryId: _cat,
+  confidence: 0.9,
+  condition: Condition.good,
+  daysLeft: null,
+  reusable: true,
+);
+
+Uint8List _jpeg() =>
+    Uint8List.fromList(img.encodeJpg(img.Image(width: 64, height: 48)));
 
 class _Harness {
   _Harness({
@@ -87,6 +99,10 @@ class _Harness {
   List<Override> get overrides => [
     ruleBookProvider.overrideWith((ref) => loadRuleBook()),
     listingStoreProvider.overrideWithValue(store),
+    // Photo preparation inline: isolates do not mix with the test clock.
+    listingRepoProvider.overrideWithValue(
+      ListingRepo(store, photoPreparer: (b) async => preparePhotoJpeg(b)),
+    ),
     dropOffRepoProvider.overrideWith((ref) => pantryRepo),
     locationProvider.overrideWith((ref) => location),
     deviceIdProvider.overrideWith((ref) => 'dev-1'),
@@ -255,7 +271,9 @@ void main() {
     testWidgets('an unavailable claim says someone else got there first', (
       tester,
     ) async {
-      final h = _Harness(listings: [_l('a', 'Cable A'), _l('b', 'Cable B', dLat: 0.002)]);
+      final h = _Harness(
+        listings: [_l('a', 'Cable A'), _l('b', 'Cable B', dLat: 0.002)],
+      );
       h.store.claimOverride = ClaimResult.unavailable;
       await _show(tester, h.giveApp(_cableScan));
 
@@ -293,9 +311,7 @@ void main() {
       // The button shows a spinner and cannot be tapped again.
       expect(find.text('Claim'), findsNothing);
       expect(
-        tester
-            .widget<FilledButton>(find.byType(FilledButton).first)
-            .onPressed,
+        tester.widget<FilledButton>(find.byType(FilledButton).first).onPressed,
         isNull,
       );
       expect(h.store.claimCalls, hasLength(1));
@@ -313,7 +329,7 @@ void main() {
           _l(
             'a',
             'A very long listing title that should wrap onto a second line '
-            'and then be cut off safely',
+                'and then be cut off safely',
             demo: true,
           ),
         ],
@@ -352,9 +368,7 @@ void main() {
   });
 
   group('Give (food)', () {
-    testWidgets('shows the nearest pantry instead of listings', (
-      tester,
-    ) async {
+    testWidgets('shows the nearest pantry instead of listings', (tester) async {
       final h = _Harness(
         pantries: [_pantry()],
         listings: [_l('a', 'Cable', category: 'food_scraps')],
@@ -404,10 +418,7 @@ void main() {
     testWidgets('Mark done runs onDone and leaves', (tester) async {
       var done = 0;
       final h = _Harness(pantries: [_pantry()]);
-      await _show(
-        tester,
-        h.giveApp(bananaScan, onDone: () async => done++),
-      );
+      await _show(tester, h.giveApp(bananaScan, onDone: () async => done++));
 
       await tester.tap(find.text('Mark done'));
       await tester.pumpAndSettle();
@@ -425,16 +436,58 @@ void main() {
       await _show(tester, h.formApp(_cableScan));
 
       expect(
-        tester
-            .widget<TextField>(find.byType(TextField))
-            .controller!
-            .text,
+        tester.widget<TextField>(find.byType(TextField)).controller!.text,
         'USB-C charger',
       );
       expect(find.text('Chargers, cords and cables'), findsOneWidget);
       expect(find.text('Add a photo (optional)'), findsOneWidget);
       expect(find.text('Your current location'), findsOneWidget);
       expect(find.textContaining('near Northeastern'), findsNothing);
+    });
+
+    testWidgets('a 130-character item name is cut to 120 in the field', (
+      tester,
+    ) async {
+      final h = _Harness();
+      await _show(tester, h.formApp(_scanNamed('a' * 130)));
+
+      final text = tester
+          .widget<TextField>(find.byType(TextField))
+          .controller!
+          .text;
+      expect(text, 'a' * 120);
+
+      await tester.tap(find.text('List item'));
+      await tester.pumpAndSettle();
+      expect(h.store.inserts.single.title, 'a' * 120);
+    });
+
+    testWidgets('prefill never splits an emoji at the 120 boundary', (
+      tester,
+    ) async {
+      final h = _Harness();
+      await _show(tester, h.formApp(_scanNamed('${'a' * 119}\u{1F600}bbb')));
+
+      final text = tester
+          .widget<TextField>(find.byType(TextField))
+          .controller!
+          .text;
+      expect(text.runes.length, 120);
+      expect(text.endsWith('\u{1F600}'), isTrue);
+    });
+
+    testWidgets('a blank item name leaves List item disabled', (tester) async {
+      final h = _Harness();
+      await _show(tester, h.formApp(_scanNamed('   ')));
+
+      expect(
+        tester
+            .widget<FilledButton>(
+              find.widgetWithText(FilledButton, 'List item'),
+            )
+            .onPressed,
+        isNull,
+      );
     });
 
     testWidgets('fallback location is labelled Northeastern campus', (
@@ -497,7 +550,10 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(h.store.uploads, hasLength(1));
-      expect(h.store.inserts.single.photoUrl, startsWith('https://photos.test'));
+      expect(
+        h.store.inserts.single.photoUrl,
+        startsWith('https://photos.test'),
+      );
       expect(find.text('Listed'), findsOneWidget);
     });
 
@@ -534,7 +590,9 @@ void main() {
       expect(find.text('Add a photo (optional)'), findsOneWidget);
       expect(
         tester
-            .widget<FilledButton>(find.widgetWithText(FilledButton, 'List item'))
+            .widget<FilledButton>(
+              find.widgetWithText(FilledButton, 'List item'),
+            )
             .onPressed,
         isNotNull,
       );
@@ -555,7 +613,9 @@ void main() {
       // Can retry.
       expect(
         tester
-            .widget<FilledButton>(find.widgetWithText(FilledButton, 'List item'))
+            .widget<FilledButton>(
+              find.widgetWithText(FilledButton, 'List item'),
+            )
             .onPressed,
         isNotNull,
       );

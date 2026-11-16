@@ -11,8 +11,6 @@ import '../../providers.dart';
 import '../../theme/tokens.dart';
 import '../toss/toss_screen.dart';
 
-const int kMaxTitleLength = 120;
-
 /// "List an item": title prefilled from the scan, category fixed to the
 /// scan's rule so listings stay matchable, optional photo, pickup near the
 /// user's location. Pops with `true` once the listing is saved.
@@ -27,7 +25,7 @@ class ListItemScreen extends ConsumerStatefulWidget {
 
 class _ListItemScreenState extends ConsumerState<ListItemScreen> {
   late final TextEditingController _title = TextEditingController(
-    text: widget.scan.itemName,
+    text: clampTitle(widget.scan.itemName),
   );
   Uint8List? _photo;
   bool _busy = false;
@@ -102,6 +100,8 @@ class _ListItemScreenState extends ConsumerState<ListItemScreen> {
           );
       ok = true;
       message = outcome.photoSkipped ? 'Listed without the photo.' : 'Listed';
+    } on InvalidListing catch (e) {
+      message = e.message;
     } on ListingsUnavailable catch (e) {
       message = e.message;
     } catch (_) {
@@ -133,7 +133,10 @@ class _ListItemScreenState extends ConsumerState<ListItemScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final location = ref.watch(locationProvider);
-    final rule = ref.watch(ruleBookProvider).value?.byId(widget.scan.categoryId);
+    final rule = ref
+        .watch(ruleBookProvider)
+        .value
+        ?.byId(widget.scan.categoryId);
     final categoryName = rule?.name ?? widget.scan.categoryId;
     final here = location.value;
     final canSubmit = !_busy && here != null && _title.text.trim().isNotEmpty;
@@ -300,7 +303,9 @@ class _PhotoSlot extends StatelessWidget {
                 semanticLabel: 'Photo of your item',
                 errorBuilder: (_, _, _) => const ColoredBox(
                   color: Tokens.paper2,
-                  child: Center(child: Icon(Icons.image_not_supported_outlined)),
+                  child: Center(
+                    child: Icon(Icons.image_not_supported_outlined),
+                  ),
                 ),
               ),
             ),
@@ -335,7 +340,11 @@ class _PhotoSlot extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.photo_camera_outlined, size: 28, color: Tokens.ink),
+              const Icon(
+                Icons.photo_camera_outlined,
+                size: 28,
+                color: Tokens.ink,
+              ),
               const SizedBox(height: 6),
               Text(
                 'Add a photo (optional)',
