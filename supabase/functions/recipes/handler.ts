@@ -5,6 +5,7 @@ import { type Recipe, validateRecipes } from "./validate.ts";
 
 export const MAX_BODY_BYTES = 4096; // 4 KB cap, enforced with 413.
 export const MAX_ITEM_NAME = 80;
+export const MAX_DAYS_LEFT = 365;
 
 export interface RecipesDeps {
   callModel: (itemName: string, daysLeft: number | null) => Promise<unknown>;
@@ -65,8 +66,11 @@ export async function handleRecipes(req: Request, deps: RecipesDeps): Promise<Re
   if (itemName.length === 0 || itemName.length > MAX_ITEM_NAME) {
     return json({ error: `item_name must be 1 to ${MAX_ITEM_NAME} characters` }, 400);
   }
-  if (days_left !== undefined && days_left !== null && !Number.isSafeInteger(days_left)) {
-    return json({ error: "days_left must be an integer or null" }, 400);
+  if (
+    days_left !== undefined && days_left !== null &&
+    (!Number.isSafeInteger(days_left) || (days_left as number) < 0 || (days_left as number) > MAX_DAYS_LEFT)
+  ) {
+    return json({ error: `days_left must be an integer from 0 to ${MAX_DAYS_LEFT}, or null` }, 400);
   }
   const daysLeft = (days_left ?? null) as number | null;
 

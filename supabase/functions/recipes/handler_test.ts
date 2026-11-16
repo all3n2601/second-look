@@ -52,6 +52,9 @@ Deno.test("400 on bad bodies", async () => {
     { item_name: "bananas", days_left: 1.5 },
     { item_name: "bananas", days_left: "2" },
     { item_name: "bananas", days_left: true },
+    { item_name: "bananas", days_left: -1 },
+    { item_name: "bananas", days_left: 366 },
+    { item_name: "bananas", days_left: 1e9 },
   ]) {
     const res = await handleRecipes(req(bad), { callModel });
     assertEquals(res.status, 400, JSON.stringify(bad));
@@ -67,6 +70,15 @@ Deno.test("200 with validated recipes; model gets trimmed name and days", async 
   assertEquals(res.status, 200);
   assertEquals(await res.json(), { recipes });
   assertEquals(args, ["Bananas", 2]);
+});
+
+Deno.test("days_left 0 and 365 are accepted (inclusive bounds)", async () => {
+  const seen: unknown[] = [];
+  const callModel = (_n: string, d: number | null) => { seen.push(d); return ok(); };
+  for (const d of [0, 365]) {
+    assertEquals((await handleRecipes(req({ item_name: "rice", days_left: d }), { callModel })).status, 200);
+  }
+  assertEquals(seen, [0, 365]);
 });
 
 Deno.test("days_left null or missing is accepted and passed as null", async () => {

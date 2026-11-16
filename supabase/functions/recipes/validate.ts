@@ -10,8 +10,10 @@ export interface Recipe {
 
 export const MAX_RECIPES = 3;
 export const MIN_RECIPES = 2;
-export const MAX_TITLE = 60;
-export const MAX_STEP = 160;
+// Looser than the prompt (60 / 160) so a model that runs slightly long is not
+// punished with an empty result.
+export const MAX_TITLE = 80;
+export const MAX_STEP = 240;
 export const MIN_STEPS = 2;
 export const MAX_STEPS = 6;
 
@@ -24,9 +26,10 @@ function validateRecipe(raw: unknown): Recipe | null {
   const title = clean(r.title);
   if (title.length === 0 || title.length > MAX_TITLE) return null;
   if (!Array.isArray(r.steps)) return null;
-  if (r.steps.length < MIN_STEPS || r.steps.length > MAX_STEPS) return null;
+  if (r.steps.length < MIN_STEPS) return null;
   const steps: string[] = [];
-  for (const s of r.steps) {
+  // More than MAX_STEPS: keep the first MAX_STEPS rather than drop the recipe.
+  for (const s of r.steps.slice(0, MAX_STEPS)) {
     if (typeof s !== "string") return null;
     const step = clean(s);
     if (step.length === 0 || step.length > MAX_STEP) return null;

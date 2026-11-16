@@ -29,7 +29,6 @@ Deno.test("invalid recipes are dropped, valid ones kept", () => {
       r("   "),
       r("x".repeat(MAX_TITLE + 1)),
       r("One step", ["only one"]),
-      r("Seven steps", ["1", "2", "3", "4", "5", "6", "7"]),
       r("Long step", ["ok", "y".repeat(MAX_STEP + 1)]),
       r("Empty step", ["ok", "  "]),
       r("Non-string step", ["ok", 5]),
@@ -43,6 +42,30 @@ Deno.test("invalid recipes are dropped, valid ones kept", () => {
     ],
   });
   assertEquals(out.map((x) => x.title), ["Good one", "Good two"]);
+});
+
+Deno.test("limits are looser than the prompt: title 80, step 240", () => {
+  assertEquals(MAX_TITLE, 80);
+  assertEquals(MAX_STEP, 240);
+});
+
+Deno.test("more than 6 steps are cut to the first 6, not dropped", () => {
+  const out = validateRecipes({
+    recipes: [r("Seven steps", ["1", "2", "3", "4", "5", "6", "7", "8"]), r("B")],
+  });
+  assertEquals(out.length, 2);
+  assertEquals(out[0].steps, ["1", "2", "3", "4", "5", "6"]);
+});
+
+Deno.test("a sliced-off step is not validated, but kept steps still are", () => {
+  const out = validateRecipes({
+    recipes: [
+      r("Bad tail ignored", ["1", "2", "3", "4", "5", "6", 7]),
+      r("Bad kept step", ["1", "2", "3", "4", "5", "z".repeat(MAX_STEP + 1), "7"]),
+      r("B"),
+    ],
+  });
+  assertEquals(out.map((x) => x.title), ["Bad tail ignored", "B"]);
 });
 
 Deno.test("boundary lengths and step counts are accepted", () => {
