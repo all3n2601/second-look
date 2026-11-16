@@ -412,7 +412,7 @@ testWidgets('tapping the TOSS block navigates to /toss with the rule id', ...);
 
 **Interfaces:**
 - Consumes: `DropOffRepo.nearest(key, lat, lng)` (Task 6), `locationProvider` (Task 7), `DisposalRule` (Task 2).
-- Produces: `TossScreen({required String ruleId})` with: hazard line, guidance text, `flutter_map` with markers for up to 5 drop-offs, a list with distance and a "Directions" button that opens Apple/Google Maps via `url_launcher`, and a "Mark done" button (wired to the diversion log in Task 12; until then a callback parameter `onDone`).
+- Produces: `TossScreen({required String ruleId})` with: hazard line, guidance text, the rule's `nearbyCaveat` (when non-null) as a one-line note above the list, `flutter_map` with markers for up to 5 drop-offs, a list with distance and a "Directions" button that opens Apple/Google Maps via `url_launcher`, and a "Mark done" button (wired to the diversion log in Task 12; until then a callback parameter `onDone`).
 - When `isFallback` is true, a header reads "Showing places near Northeastern". When the repo returns `[]`, show a card "No drop-off found. Check your city's waste site" linking to the rule's `source`.
 
 - [ ] **Step 1: Write the failing tests** (fake repo, fake location):
