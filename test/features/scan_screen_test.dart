@@ -1,16 +1,22 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/testing.dart' as http_test;
 import 'package:second_look/app.dart';
 import 'package:go_router/go_router.dart';
 import 'package:second_look/data/diversion_repo.dart';
 import 'package:second_look/data/scan_api.dart';
 import 'package:second_look/data/scan_cache.dart';
+import 'package:second_look/core/models.dart';
+import 'package:second_look/features/result/category_picker.dart';
 import 'package:second_look/features/scan/camera_gateway.dart';
 import 'package:second_look/features/scan/scan_screen.dart';
 import 'package:second_look/providers.dart';
+import 'package:second_look/theme/tokens.dart';
+import 'package:second_look/widgets/stamp_badge.dart';
 
 import '../support/fakes.dart';
 import '../support/load_fonts.dart';
@@ -49,7 +55,7 @@ void main() {
 
     await tester.tap(find.text('Pick from list'));
     await tester.pumpAndSettle();
-    // Result screen with no scan: the picker placeholder (Task 13).
+    // Result screen with no scan: the picker.
     expect(find.byKey(const ValueKey('result-no-scan')), findsOneWidget);
   });
 
@@ -116,6 +122,114 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('recent-tile-1')));
     await tester.pumpAndSettle();
     expect(find.text('Lithium-ion battery'), findsOneWidget);
+  });
+
+  testWidgets('history strip tile color follows the first recommended tier, '
+      'and tapping a food tile reopens its USE result', (tester) async {
+    final cache = InMemoryScanCache();
+    await cache.put('a', batteryScan);
+    await cache.put('b', bananaScan);
+    await tester.pumpWidget(_app(camera: FakeCameraGateway(), cache: cache));
+    await tester.pumpAndSettle();
+
+    Color barOf(String key) {
+      final box = tester.widget<Container>(find
+          .descendant(
+              of: find.byKey(ValueKey(key)), matching: find.byType(Container))
+          .first);
+      return ((box.decoration as BoxDecoration).border as Border).bottom.color;
+    }
+
+    expect(barOf('recent-tile-0'), Tokens.use, reason: 'bananas: use first');
+    expect(barOf('recent-tile-1'), Tokens.toss, reason: 'battery: toss only');
+
+    await tester.tap(find.byKey(const ValueKey('recent-tile-0')));
+    await tester.pumpAndSettle();
+    expect(find.text('Bananas'), findsOneWidget);
+    final stamp = tester.widget<StampBadge>(find.descendant(
+        of: find.byKey(const ValueKey('result-block')),
+        matching: find.byType(StampBadge)));
+    expect(stamp.tier, Tier.use);
+  });
+
+  testWidgets('history strip shows only the last 10 scans, newest first, and '
+      'nothing when empty', (tester) async {
+    await tester.pumpWidget(_app(camera: FakeCameraGateway()));
+    await tester.pumpAndSettle();
+    expect(find.text('Recent'), findsNothing);
+
+    final cache = InMemoryScanCache();
+    for (var i = 0; i < 12; i++) {
+      await cache.put('h$i', i.isEven ? batteryScan : bananaScan);
+    }
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(_app(camera: FakeCameraGateway(), cache: cache));
+    await tester.pumpAndSettle();
+    expect(find.text('Recent'), findsOneWidget);
+    // Strip is a lazy horizontal list: the first tile is the newest (i = 11,
+    // bananas).
+    expect(find.byKey(const ValueKey('recent-tile-0')), findsOneWidget);
+    final strip = tester.widget<ListView>(find.descendant(
+        of: find.byType(Scaffold), matching: find.byType(ListView)));
+    expect(strip.semanticChildCount, 10);
+  });
+
+  testWidgets('offline end to end: real ScanApi, failing client, picker, '
+      'TOSS block, Back returns to Scan', (tester) async {
+    final rules = loadRuleBook();
+    final cache = InMemoryScanCache();
+    var posts = 0;
+    final client = http_test.MockClient((request) async {
+      posts++;
+      throw const SocketException('Network is unreachable');
+    });
+    final api = ScanApi(
+      client: client,
+      endpoint: Uri.parse('https://x.test/functions/v1/identify'),
+      anonKey: 'anon',
+      rules: rules,
+      cache: cache,
+      downscaler: (bytes) async => bytes,
+    );
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        cameraGatewayProvider.overrideWithValue(FakeCameraGateway()),
+        ruleBookProvider.overrideWith((ref) => rules),
+        scanCacheProvider.overrideWithValue(cache),
+        diversionRepoProvider.overrideWithValue(InMemoryDiversionRepo()),
+        scanApiProvider.overrideWith((ref) async => api),
+      ],
+      child: const SecondLookApp(),
+    ));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(ScanScreen.shutterKey));
+    await tester.pumpAndSettle();
+
+    expect(posts, 1);
+    expect(find.byKey(const ValueKey('result-no-scan')), findsOneWidget);
+    expect(find.textContaining("You're offline"), findsOneWidget);
+    expect(find.byType(CategoryPicker), findsOneWidget);
+
+    // The real rule list has "Lithium and rechargeable batteries (...)".
+    await tester.enterText(
+        find.byKey(const ValueKey('picker-search')), 'lithium');
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('picker-row-battery_lithium')));
+    await tester.pumpAndSettle();
+
+    final stamp = tester.widget<StampBadge>(find.descendant(
+        of: find.byKey(const ValueKey('result-block')),
+        matching: find.byType(StampBadge)));
+    expect(stamp.tier, Tier.toss);
+    expect(find.textContaining('Lithium and rechargeable batteries'),
+        findsWidgets);
+
+    // One route was pushed, so Back lands on Scan.
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(ScanScreen.shutterKey), findsOneWidget);
+    expect(find.byKey(const ValueKey('result-no-scan')), findsNothing);
   });
 
   testWidgets('capture failure resets the identifying state and shows a '

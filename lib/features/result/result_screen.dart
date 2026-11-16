@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/decision_engine.dart';
+import '../../core/disposal_rules.dart';
 import '../../core/models.dart';
 import '../../data/scan_api.dart';
 import '../../providers.dart';
@@ -10,29 +11,40 @@ import '../../theme/tokens.dart';
 import '../../widgets/days_bar.dart';
 import '../../widgets/stamp_badge.dart';
 import '../shared/kind_icon.dart';
+import 'category_picker.dart';
 import 'result_args.dart';
 
-class ResultScreen extends ConsumerWidget {
+class ResultScreen extends ConsumerStatefulWidget {
   const ResultScreen({super.key, required this.args});
 
   final ResultArgs args;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final scan = args.scan;
+  ConsumerState<ResultScreen> createState() => _ResultScreenState();
+}
+
+class _ResultScreenState extends ConsumerState<ResultScreen> {
+  /// Set when the user picks a category by hand. Replaces the screen's content
+  /// in place (no new route) so Back still returns to where we came from.
+  ScanResult? _picked;
+
+  @override
+  Widget build(BuildContext context) {
+    final scan = _picked ?? widget.args.scan;
     Widget body;
     if (scan == null) {
-      body = _NoScan(failure: args.failure);
+      body = _NoScan(failure: widget.args.failure, onPick: _onPick);
     } else {
       final rules = ref.watch(ruleBookProvider);
       body = rules.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         // Without rules nothing can be recommended: same as no usable scan.
-        error: (_, _) => const _NoScan(failure: ScanFailure.unrecognized),
+        error: (_, _) =>
+            _NoScan(failure: ScanFailure.unrecognized, onPick: _onPick),
         data: (book) {
           final options = decide(scan, book.byId(scan.categoryId));
           if (options.isEmpty) {
-            return const _NoScan(failure: ScanFailure.unrecognized);
+            return _NoScan(failure: ScanFailure.unrecognized, onPick: _onPick);
           }
           return _Options(scan: scan, options: options);
         },
@@ -43,17 +55,36 @@ class ResultScreen extends ConsumerWidget {
       body: SafeArea(
         child: Column(
           children: [
-            const _AppBar(),
+            _AppBar(title: scan == null ? 'What is it?' : 'Result'),
             Expanded(child: body),
           ],
         ),
       ),
     );
   }
+
+  void _onPick(DisposalRule rule) {
+    setState(() => _picked = scanFromRule(rule));
+  }
 }
 
+/// A scan the user chose by hand: full confidence, no condition or freshness
+/// information, never reusable. Food therefore lands on "Use it up soon".
+@visibleForTesting
+ScanResult scanFromRule(DisposalRule rule) => ScanResult(
+  itemName: rule.name,
+  kind: rule.kind,
+  categoryId: rule.id,
+  confidence: 1.0,
+  condition: Condition.good,
+  daysLeft: null,
+  reusable: false,
+);
+
 class _AppBar extends StatelessWidget {
-  const _AppBar();
+  const _AppBar({required this.title});
+
+  final String title;
 
   @override
   Widget build(BuildContext context) {
@@ -69,7 +100,7 @@ class _AppBar extends StatelessWidget {
                 context.canPop() ? context.pop() : context.go('/scan'),
           ),
           const SizedBox(width: 2),
-          Text('Result', style: Theme.of(context).textTheme.titleMedium),
+          Text(title, style: Theme.of(context).textTheme.titleMedium),
         ],
       ),
     );
@@ -201,10 +232,10 @@ class _TagClipper extends CustomClipper<Path> {
 }
 
 String _whereLabel(Tier tier) => switch (tier) {
-      Tier.use => 'See how',
-      Tier.give => 'Give it away',
-      Tier.toss => 'See drop-offs',
-    };
+  Tier.use => 'See how',
+  Tier.give => 'Give it away',
+  Tier.toss => 'See drop-offs',
+};
 
 class _TallBlock extends StatelessWidget {
   const _TallBlock({
@@ -227,6 +258,7 @@ class _TallBlock extends StatelessWidget {
     return Semantics(
       button: true,
       label: '${option.title}. ${option.subtitle}',
+      onTap: onTap,
       excludeSemantics: true,
       child: GestureDetector(
         key: const ValueKey('result-block'),
@@ -369,6 +401,7 @@ class _SlimRow extends StatelessWidget {
     return Semantics(
       button: true,
       label: '${option.title}. ${option.subtitle}',
+      onTap: onTap,
       excludeSemantics: true,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
@@ -462,51 +495,95 @@ class _HazardNote extends StatelessWidget {
 }
 
 String _failureMessage(ScanFailure? failure) => switch (failure) {
-      ScanFailure.offline =>
-        "You're offline, so we couldn't identify that. Pick what it is from "
-            'the list instead.',
-      ScanFailure.timeout =>
-        'That took too long. Try again, or pick what it is from the list.',
-      ScanFailure.unrecognized || null =>
-        "We couldn't tell what that is. Pick what it is from the list.",
-    };
+  ScanFailure.offline =>
+    "You're offline, so we couldn't identify that. Pick what it is from "
+        'the list instead.',
+  ScanFailure.timeout =>
+    'That took too long. Try again, or pick what it is from the list.',
+  ScanFailure.unrecognized ||
+  null => "We couldn't tell what that is. Pick what it is from the list.",
+};
 
-/// No usable scan. Task 13 replaces the placeholder with the category picker.
-class _NoScan extends StatelessWidget {
-  const _NoScan({required this.failure});
+/// No usable scan: why (when known), then the category picker.
+class _NoScan extends ConsumerWidget {
+  const _NoScan({required this.failure, required this.onPick});
 
   final ScanFailure? failure;
+  final void Function(DisposalRule) onPick;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final rules = ref.watch(ruleBookProvider);
+    // A bare "Pick from list" (no scan, no failure) needs no apology.
+    final message = failure == null ? null : _failureMessage(failure);
+    return ListView(
+      key: const ValueKey('result-no-scan'),
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+      padding: const EdgeInsets.fromLTRB(18, 6, 18, 18),
+      children: [
+        if (message != null) ...[
+          _Banner(message: message),
+          const SizedBox(height: 12),
+        ],
+        rules.when(
+          loading: () => const Padding(
+            padding: EdgeInsets.symmetric(vertical: 32),
+            child: Center(child: CircularProgressIndicator()),
+          ),
+          error: (_, _) => const _Banner(
+            message: "Couldn't load the list. Go back and try again.",
+          ),
+          data: (book) => CategoryPicker(rules: book.all, onPick: onPick),
+        ),
+      ],
+    );
+  }
+}
+
+/// Warning banner as in the design: amber ground, cloud icon, message.
+class _Banner extends StatelessWidget {
+  const _Banner({required this.message});
+
+  final String message;
 
   @override
   Widget build(BuildContext context) {
-    // A bare "Pick from list" (no scan, no failure) needs no apology.
-    final message = failure == null
-        ? 'Choose what it is from the list.'
-        : _failureMessage(failure);
-    return ListView(
-      key: const ValueKey('result-no-scan'),
-      padding: const EdgeInsets.fromLTRB(18, 6, 18, 18),
-      children: [
-        Text(message, style: Theme.of(context).textTheme.titleMedium),
-        const SizedBox(height: 14),
-        Container(
-          key: const ValueKey('picker-placeholder'),
-          height: 140,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(6),
-            border: Border.all(color: Tokens.ink2, width: 2),
-          ),
-          child: const Text(
-            'Category list coming soon',
-            style: TextStyle(
-              fontFamily: Tokens.bodyFont,
-              fontSize: 14,
-              color: Tokens.ink2,
-            ),
-          ),
+    return Semantics(
+      container: true,
+      liveRegion: true,
+      child: Container(
+        key: const ValueKey('result-banner'),
+        padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+        decoration: BoxDecoration(
+          color: const Color(0xFFF7E3A6),
+          borderRadius: BorderRadius.circular(4),
         ),
-      ],
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Padding(
+              padding: EdgeInsets.only(top: 1),
+              child: Icon(
+                Icons.cloud_off_outlined,
+                size: 18,
+                color: Tokens.ink,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                message,
+                style: const TextStyle(
+                  fontFamily: Tokens.bodyFont,
+                  fontSize: 14,
+                  height: 1.4,
+                  color: Tokens.ink,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

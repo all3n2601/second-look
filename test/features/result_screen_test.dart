@@ -6,6 +6,7 @@ import 'package:second_look/core/disposal_rules.dart';
 import 'package:second_look/core/models.dart';
 import 'package:second_look/data/scan_api.dart';
 import 'package:second_look/features/give/give_screen.dart';
+import 'package:second_look/features/result/category_picker.dart';
 import 'package:second_look/features/result/result_args.dart';
 import 'package:second_look/features/toss/toss_screen.dart';
 import 'package:second_look/features/use/use_screen.dart';
@@ -174,20 +175,158 @@ void main() {
     expect(find.text('Bananas'), findsWidgets);
   });
 
-  testWidgets('no usable scan shows a message and the picker placeholder',
+  Finder row(String id) => find.byKey(ValueKey('picker-row-$id'));
+
+  Future<void> pick(WidgetTester tester, String id) async {
+    await tester.ensureVisible(row(id));
+    await tester.pumpAndSettle();
+    await tester.tap(row(id));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('offline failure shows offline message and picker',
+      (tester) async {
+    await tester.pumpWidget(_result(
+        const ResultArgs(failure: ScanFailure.offline)));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('result-no-scan')), findsOneWidget);
+    expect(find.byKey(const ValueKey('result-banner')), findsOneWidget);
+    expect(find.textContaining("You're offline"), findsOneWidget);
+    expect(find.byType(CategoryPicker), findsOneWidget);
+    expect(find.byType(StampBadge), findsNothing);
+    // Banner sits above the search field.
+    expect(
+        tester.getTopLeft(find.byKey(const ValueKey('result-banner'))).dy,
+        lessThan(
+            tester.getTopLeft(find.byKey(const ValueKey('picker-search'))).dy));
+  });
+
+  testWidgets('timeout failure shows the took-too-long message',
+      (tester) async {
+    await tester.pumpWidget(_result(
+        const ResultArgs(failure: ScanFailure.timeout)));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('That took too long'), findsOneWidget);
+    expect(find.byType(CategoryPicker), findsOneWidget);
+  });
+
+  testWidgets('unrecognized failure shows the could-not-tell message',
       (tester) async {
     await tester.pumpWidget(_result(
         const ResultArgs(failure: ScanFailure.unrecognized)));
     await tester.pumpAndSettle();
-
-    expect(find.byKey(const ValueKey('result-no-scan')), findsOneWidget);
     expect(find.textContaining("couldn't tell what that is"), findsOneWidget);
-    expect(find.byKey(const ValueKey('picker-placeholder')), findsOneWidget);
-    expect(find.byType(StampBadge), findsNothing);
+    expect(find.byType(CategoryPicker), findsOneWidget);
+  });
 
+  testWidgets('bare "Pick from list" shows no banner, just the picker',
+      (tester) async {
     await tester.pumpWidget(_result(const ResultArgs()));
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('picker-placeholder')), findsOneWidget);
+    expect(find.byKey(const ValueKey('result-no-scan')), findsOneWidget);
+    expect(find.byKey(const ValueKey('result-banner')), findsNothing);
+    expect(find.byType(CategoryPicker), findsOneWidget);
+    expect(find.text('What is it?'), findsOneWidget);
+  });
+
+  testWidgets('picking a rule shows its action cards', (tester) async {
+    await tester.pumpWidget(_result(
+        const ResultArgs(failure: ScanFailure.offline)));
+    await tester.pumpAndSettle();
+
+    await pick(tester, 'battery_lithium');
+
+    expect(find.byKey(const ValueKey('result-no-scan')), findsNothing);
+    expect(find.byType(CategoryPicker), findsNothing);
+    expect(find.byKey(const ValueKey('result-banner')), findsNothing);
+    final rule = loadRuleBook().byId('battery_lithium')!;
+    expect(find.text(rule.name), findsOneWidget);
+    expect(find.text('100% sure'), findsOneWidget);
+    final stamp = tester.widget<StampBadge>(find.descendant(
+        of: find.byKey(const ValueKey('result-block')),
+        matching: find.byType(StampBadge)));
+    expect(stamp.tier, Tier.toss);
+    expect(find.byKey(const ValueKey('result-row-1')), findsNothing);
+    expect(find.text("Use and Give aren't offered for hazardous items."),
+        findsOneWidget);
+    expect(find.text('Result'), findsOneWidget);
+  });
+
+  testWidgets('picking a food rule shows USE with "Use it up soon" and no '
+      'days bar', (tester) async {
+    await tester.pumpWidget(_result(const ResultArgs()));
+    await tester.pumpAndSettle();
+
+    await pick(tester, 'food_scraps');
+
+    final block = find.byKey(const ValueKey('result-block'));
+    final stamp = tester.widget<StampBadge>(
+        find.descendant(of: block, matching: find.byType(StampBadge)));
+    expect(stamp.tier, Tier.use);
+    expect(find.descendant(of: block, matching: find.text('Use it up soon')),
+        findsOneWidget);
+    expect(find.byKey(const ValueKey('days-bar')), findsNothing);
+    // Use, then Toss: no Give without a known freshness.
+    expect(find.byKey(const ValueKey('result-row-1')), findsOneWidget);
+    expect(find.byKey(const ValueKey('result-row-2')), findsNothing);
+  });
+
+  testWidgets('picking a non-hazardous object rule gives TOSS only',
+      (tester) async {
+    await tester.pumpWidget(_result(const ResultArgs()));
+    await tester.pumpAndSettle();
+    await pick(tester, 'textile');
+    final stamp = tester.widget<StampBadge>(find.descendant(
+        of: find.byKey(const ValueKey('result-block')),
+        matching: find.byType(StampBadge)));
+    expect(stamp.tier, Tier.toss);
+    expect(find.byKey(const ValueKey('hazard-stripe')), findsNothing);
+  });
+
+  testWidgets('a scan the engine cannot use falls back to the picker, and '
+      'picking continues', (tester) async {
+    const lowConfidence = ScanResult(
+      itemName: 'Maybe a battery',
+      kind: ItemKind.hazardous,
+      categoryId: 'battery_lithium',
+      confidence: 0.3,
+      condition: Condition.na,
+      daysLeft: null,
+      reusable: false,
+    );
+    await tester.pumpWidget(_result(const ResultArgs(scan: lowConfidence)));
+    await tester.pumpAndSettle();
+    expect(find.byType(CategoryPicker), findsOneWidget);
+    await pick(tester, 'battery_lead_acid');
+    expect(find.text(loadRuleBook().byId('battery_lead_acid')!.name),
+        findsOneWidget);
+    expect(find.byKey(const ValueKey('result-block')), findsOneWidget);
+  });
+
+  testWidgets('rule book load failure shows a usable error, no crash',
+      (tester) async {
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        ruleBookProvider.overrideWith((ref) => throw StateError('no assets')),
+        routerProvider.overrideWith((ref) {
+          final r = buildRouter(
+              initialLocation: '/result',
+              initialExtra: const ResultArgs(failure: ScanFailure.offline));
+          ref.onDispose(r.dispose);
+          return r;
+        }),
+      ],
+      child: const SecondLookApp(),
+    ));
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.byKey(const ValueKey('result-no-scan')), findsOneWidget);
+    expect(find.textContaining("Couldn't load the list"), findsOneWidget);
+    expect(find.byType(CategoryPicker), findsNothing);
+    // Still a way out.
+    expect(find.byTooltip('Back'), findsOneWidget);
   });
 
   testWidgets('a scan with an unknown category falls back to the no-scan state',
