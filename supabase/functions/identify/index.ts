@@ -2,7 +2,7 @@
 // and delegates everything else to handleIdentify. The model only identifies;
 // disposal rules never come from it.
 import rules from "../_shared/disposal_rules.json" with { type: "json" };
-import { extractJson } from "./extract_json.ts";
+import { extractJson } from "../_shared/extract_json.ts";
 import { handleIdentify } from "./handler.ts";
 
 const MODEL = "claude-haiku-5-5";

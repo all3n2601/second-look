@@ -50,7 +50,7 @@ List<ActionOption> decide(ScanResult scan, DisposalRule? rule) {
       final use = ActionOption(
         tier: Tier.use,
         title: 'Use',
-        subtitle: _foodUseSubtitle(days),
+        subtitle: foodUseLabel(days),
       );
       if (days == null || days == 0) return [use, toss];
       return [use, _give(), toss];
@@ -77,7 +77,9 @@ ActionOption _give() => const ActionOption(
       subtitle: _giveSubtitle,
     );
 
-String _foodUseSubtitle(int? days) {
+/// "2 days left", "1 day left", "Use today" or (unknown) "Use it up soon".
+/// Shared by the Result option subtitle and the Use screen.
+String foodUseLabel(int? days) {
   if (days == null) return 'Use it up soon';
   if (days == 0) return 'Use today';
   return days == 1 ? '1 day left' : '$days days left';

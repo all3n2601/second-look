@@ -8,6 +8,7 @@ import 'package:second_look/data/scan_api.dart';
 import 'package:second_look/features/give/give_screen.dart';
 import 'package:second_look/features/result/result_args.dart';
 import 'package:second_look/features/toss/toss_screen.dart';
+import 'package:second_look/features/use/use_screen.dart';
 import 'package:second_look/providers.dart';
 import 'package:second_look/theme/tokens.dart';
 import 'package:second_look/widgets/stamp_badge.dart';
@@ -22,6 +23,8 @@ Widget _result(ResultArgs args, {RuleBook? rules}) {
       ruleBookProvider.overrideWith((ref) => book),
       // The Toss screen is reachable from here; keep it off the network.
       dropOffRepoProvider.overrideWith((ref) => FakeDropOffRepo(const [])),
+      // Same for the Use screen's recipes.
+      scanApiProvider.overrideWith((ref) async => FakeRecipesApi()),
       locationProvider.overrideWith(
         (ref) => const UserLocation(kFallbackLocation, isFallback: true),
       ),
@@ -87,6 +90,41 @@ void main() {
         findsNothing);
   });
 
+  testWidgets('fresh food USE block shows the days bar; none without days_left',
+      (tester) async {
+    await tester.pumpWidget(_result(const ResultArgs(scan: bananaScan)));
+    await tester.pumpAndSettle();
+    final block = find.byKey(const ValueKey('result-block'));
+    expect(find.descendant(of: block, matching: find.byKey(const ValueKey('days-bar'))),
+        findsOneWidget);
+    expect(find.descendant(of: block, matching: find.byKey(const ValueKey('days-seg-on'))),
+        findsNWidgets(2));
+  });
+
+  testWidgets('food USE block without days_left shows no days bar',
+      (tester) async {
+    const noDays = ScanResult(
+      itemName: 'Rice',
+      kind: ItemKind.food,
+      categoryId: 'food_scraps',
+      confidence: 0.9,
+      condition: Condition.good,
+      daysLeft: null,
+      reusable: false,
+    );
+    await tester.pumpWidget(_result(const ResultArgs(scan: noDays)));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('result-block')), findsOneWidget);
+    expect(find.byKey(const ValueKey('days-bar')), findsNothing);
+  });
+
+  testWidgets('hazardous and object blocks never show the days bar',
+      (tester) async {
+    await tester.pumpWidget(_result(const ResultArgs(scan: batteryScan)));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('days-bar')), findsNothing);
+  });
+
   testWidgets('hazardous result shows only the TOSS block and the '
       'explanatory note', (tester) async {
     await tester.pumpWidget(_result(const ResultArgs(scan: batteryScan)));
@@ -132,7 +170,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('result-block')));
     await tester.pumpAndSettle();
-    expect(find.text('Use screen: Bananas'), findsOneWidget);
+    expect(find.byType(UseScreen), findsOneWidget);
+    expect(find.text('Bananas'), findsWidgets);
   });
 
   testWidgets('no usable scan shows a message and the picker placeholder',

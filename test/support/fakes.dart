@@ -67,6 +67,25 @@ class FakeScanApi extends Fake implements ScanApi {
   }
 }
 
+/// [ScanApi] double for the Use screen: [recipes] answers with [result] (or
+/// throws [error]), optionally held open by [gate].
+class FakeRecipesApi extends Fake implements ScanApi {
+  FakeRecipesApi({this.result = const [], this.error, this.gate});
+
+  List<Recipe> result;
+  Object? error;
+  Completer<void>? gate;
+  final List<({String name, int? days})> calls = [];
+
+  @override
+  Future<List<Recipe>> recipes(String itemName, int? daysLeft) async {
+    calls.add((name: itemName, days: daysLeft));
+    await gate?.future;
+    if (error != null) throw error!;
+    return result;
+  }
+}
+
 RuleBook loadRuleBook() =>
     RuleBook.fromJson(File('assets/disposal_rules.json').readAsStringSync());
 

@@ -134,7 +134,7 @@ final httpClientProvider = Provider<http.Client>((ref) {
   return client;
 });
 
-/// [ScanApi] over the Supabase `identify` edge function. With an empty config
+/// [ScanApi] over the Supabase `identify` and `recipes` edge functions. With an empty config
 /// the endpoint is a relative Uri; the client throws on it and
 /// `ScanApi.identify` maps that to `ScanFailure.offline`, which the UI handles.
 final scanApiProvider = FutureProvider<ScanApi>((ref) async {
@@ -144,6 +144,7 @@ final scanApiProvider = FutureProvider<ScanApi>((ref) async {
   return ScanApi(
     client: ref.watch(httpClientProvider),
     endpoint: Uri.parse('$base/functions/v1/identify'),
+    recipesEndpoint: Uri.parse('$base/functions/v1/recipes'),
     anonKey: config.supabaseAnonKey,
     rules: rules,
     cache: ref.watch(scanCacheProvider),

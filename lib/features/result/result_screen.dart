@@ -7,6 +7,7 @@ import '../../core/models.dart';
 import '../../data/scan_api.dart';
 import '../../providers.dart';
 import '../../theme/tokens.dart';
+import '../../widgets/days_bar.dart';
 import '../../widgets/stamp_badge.dart';
 import '../shared/kind_icon.dart';
 import 'result_args.dart';
@@ -103,6 +104,9 @@ class _Options extends StatelessWidget {
         _TallBlock(
           option: options.first,
           hazardous: hazardous,
+          daysLeft: scan.kind == ItemKind.food && options.first.tier == Tier.use
+              ? scan.daysLeft
+              : null,
           onTap: () => _open(context, options.first, scan),
         ),
         const SizedBox(height: 14),
@@ -207,10 +211,14 @@ class _TallBlock extends StatelessWidget {
     required this.option,
     required this.hazardous,
     required this.onTap,
+    this.daysLeft,
   });
 
   final ActionOption option;
   final bool hazardous;
+
+  /// Time left for fresh food on the USE block; draws the days bar.
+  final int? daysLeft;
   final VoidCallback onTap;
 
   @override
@@ -275,6 +283,10 @@ class _TallBlock extends StatelessWidget {
                           color: fg,
                         ),
                       ),
+                      if (daysLeft != null) ...[
+                        const SizedBox(height: 14),
+                        DaysBar(daysLeft: daysLeft!, color: fg),
+                      ],
                       const SizedBox(height: 18),
                       Row(
                         children: [

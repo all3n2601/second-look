@@ -164,6 +164,24 @@ void main() {
       },
     );
 
+    test('recipes post to the sibling /functions/v1/recipes endpoint', () async {
+      Uri? seen;
+      final client = http_testing.MockClient((req) async {
+        seen = req.url;
+        return http.Response('nope', 500);
+      });
+      final c = build(
+        const AppConfig(
+          supabaseUrl: 'https://abc.supabase.co/',
+          supabaseAnonKey: 'k',
+        ),
+        client,
+      );
+      final api = await c.read(scanApiProvider.future);
+      expect(await api.recipes('Bananas', 2), isEmpty);
+      expect(seen.toString(), 'https://abc.supabase.co/functions/v1/recipes');
+    });
+
     test(
       'trailing slash on SUPABASE_URL is stripped from the endpoint',
       () async {

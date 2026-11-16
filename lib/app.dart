@@ -9,6 +9,7 @@ import 'features/result/result_args.dart';
 import 'features/result/result_screen.dart';
 import 'features/scan/scan_screen.dart';
 import 'features/toss/toss_screen.dart';
+import 'features/use/use_screen.dart';
 import 'theme/app_theme.dart';
 
 /// Builds the app router. Tests build their own with a different
@@ -79,12 +80,9 @@ GoRouter buildRouter({String initialLocation = '/scan', Object? initialExtra}) {
       GoRoute(
         path: '/use',
         parentNavigatorKey: rootNavigatorKey,
-        builder: (context, state) => _PlaceholderPage(
-          title: 'Use',
-          detail: state.extra is ScanResult
-              ? (state.extra as ScanResult).itemName
-              : '',
-        ),
+        builder: (context, state) => state.extra is ScanResult
+            ? UseScreen(scan: state.extra as ScanResult)
+            : const _PlaceholderPage(title: 'Use'),
       ),
     ],
   );
@@ -142,16 +140,15 @@ class AppShell extends StatelessWidget {
 }
 
 class _PlaceholderPage extends StatelessWidget {
-  const _PlaceholderPage({required this.title, this.detail = ''});
+  const _PlaceholderPage({required this.title});
 
   final String title;
-  final String detail;
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       body: Center(
-        child: Text(detail.isEmpty ? '$title screen' : '$title screen: $detail'),
+        child: Text('$title screen'),
       ),
     );
   }

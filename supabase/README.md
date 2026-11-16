@@ -1,20 +1,22 @@
 # Supabase backend
 
-Contains the schema, demo seed and the `identify` edge function. Nothing here has been deployed yet: no Supabase project and no Anthropic key exist at the time of writing. The commands below are what to run once you have them.
+Contains the schema, demo seed and the `identify` and `recipes` edge functions. Nothing here has been deployed yet: no Supabase project and no Anthropic key exist at the time of writing. The commands below are what to run once you have them.
 
 Layout:
 
 - `migrations/0001_init.sql`: PostGIS, tables `listings` / `claims` / `diversions`, RLS, `claim_listing` RPC. Clients can insert `listings` (open, non-demo, valid coordinates, title up to 120 chars) and `diversions`; `claims` has no client access at all, so `claim_listing` is the only way to claim.
 - `migrations/0002_nearby.sql`: `nearby_listings(p_category, p_lat, p_lng, p_radius_m default 3000)` RPC (open listings of one category within the radius, nearest first, max 50, radius capped at 50 km; `security invoker` so RLS applies; uses PostGIS `ST_DWithin` on the same `geography` expression as `listings_geog_idx`), plus the public `listing-photos` storage bucket (2 MB, jpeg/png/webp) with an anon insert-only policy.
 - `seed.sql`: 25 DEMO listings near Northeastern (`is_demo = true`, `device_id = 'demo-seed'`).
-- `functions/identify/`: `validate.ts` (contract check, including kind/category consistency against the rules), `handler.ts` (testable core), `extract_json.ts` (model reply parsing), `index.ts` (Anthropic call and `Deno.serve`).
+- `functions/identify/`: `validate.ts` (contract check, including kind/category consistency against the rules), `handler.ts` (testable core), `index.ts` (Anthropic call and `Deno.serve`).
+- `functions/recipes/`: `POST { item_name, days_left }` -> `{ recipes: [{ title, steps }] }`. `validate.ts` (`validateRecipes`: keeps only fully conforming recipes, 2 to 3 of them, title up to 60 chars, 2 to 6 steps of up to 160 chars, otherwise `[]`), `handler.ts` (testable core: 405 non-POST, 413 over 4 KB, 400 bad body, otherwise always 200 with `{ recipes: [] }` on any model failure), `index.ts` (Anthropic call with `claude-haiku-5-5`; the item name arrives from a model reading a photo, so the prompt treats it as untrusted data and it is sent only as a JSON string value).
+- `functions/_shared/extract_json.ts`: model reply parsing (first JSON object, tolerates fences and prose), used by both functions.
 - `functions/_shared/disposal_rules.json`: copy of `assets/disposal_rules.json`. Refresh with `tool/sync_rules.sh` whenever the rules change, before deploying.
 
 ## Tests (no network, no keys)
 
 ```sh
 brew install deno
-deno test supabase/functions/identify/
+deno test supabase/functions/
 ```
 
 ## One-time setup
@@ -35,6 +37,7 @@ supabase db push                       # applies migrations/0001_init.sql and 00
 tool/sync_rules.sh
 supabase secrets set ANTHROPIC_API_KEY=<your key>
 supabase functions deploy identify
+supabase functions deploy recipes
 ```
 
 The function is invoked with the project's anon key as a bearer token. Put `SUPABASE_URL` and the anon key in the app's config.
@@ -63,7 +66,19 @@ curl -sS -o /dev/null -w "%{http_code}\n" -X POST "https://<PROJECT_REF>.supabas
 
 Expected: `413`.
 
-If the key is missing or the model misbehaves, the function still returns 200 with `kind: "unknown"`, `confidence: 0` (the app then opens the manual picker). Check `supabase functions logs identify` if you only ever see unknowns.
+### Verify `recipes` live (not yet run: no project or key existed when it was written)
+
+```sh
+curl -sS -X POST "https://<PROJECT_REF>.supabase.co/functions/v1/recipes" \
+  -H "Authorization: Bearer <ANON_KEY>" -H "Content-Type: application/json" \
+  -d '{"item_name":"bananas","days_left":2}'
+```
+
+Expected: HTTP 200 and `{"recipes":[...]}` with 2 to 3 recipes, each with a short title and 2 to 6 short steps. Also check: a GET gives `405`, `{"item_name":""}` gives `400`, a body over 4 KB gives `413`, and with the Anthropic key unset the response is still `200` with `{"recipes":[]}` (the app then shows a plain tip). `supabase functions logs recipes` shows why you only ever get empty lists.
+
+The app waits 8 s for `recipes`; if live calls regularly take longer than that, raise `ScanApi`'s timeout or lower `max_tokens` in `recipes/index.ts`.
+
+If the key is missing or the model misbehaves, `identify` still returns 200 with `kind: "unknown"`, `confidence: 0` (the app then opens the manual picker). Check `supabase functions logs identify` if you only ever see unknowns.
 
 ## `claim_listing` RPC
 
