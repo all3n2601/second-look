@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -14,8 +15,20 @@ import '../result/result_args.dart';
 import '../shared/kind_icon.dart';
 import 'camera_gateway.dart';
 
-const Color _camBackground = Color(0xFF0E1411);
-const Color _camMuted = Color(0xFF8E9A94);
+const Color _camBackground = Tokens.camBackground;
+const Color _camMuted = Tokens.camMuted;
+
+/// True while the Scan tab shows the camera (dark ground), false on the
+/// "Camera is off" page; the shell reads it to pick the nav bar's look.
+final cameraBackdropProvider =
+    NotifierProvider<CameraBackdrop, bool>(CameraBackdrop.new);
+
+class CameraBackdrop extends Notifier<bool> {
+  @override
+  bool build() => true;
+
+  void set(bool dark) => state = dark;
+}
 
 /// Last scans, newest first. Errors read as an empty list: the strip is a
 /// convenience and must never break the screen.
@@ -141,7 +154,7 @@ class _ScanScreenState extends ConsumerState<ScanScreen>
 
   Future<void> _startCamera({bool quiet = false}) async {
     final generation = ++_initGeneration;
-    if (!quiet && mounted) setState(() => _status = _CameraStatus.starting);
+    if (!quiet && mounted) _setStatus(_CameraStatus.starting);
     final ok = await _camera.init();
     if (!mounted || generation != _initGeneration) return;
     if (ok && !_wantCamera) {
@@ -150,7 +163,7 @@ class _ScanScreenState extends ConsumerState<ScanScreen>
       _releaseCamera();
       return;
     }
-    setState(() => _status = ok ? _CameraStatus.ready : _CameraStatus.denied);
+    _setStatus(ok ? _CameraStatus.ready : _CameraStatus.denied);
   }
 
   /// Gives the camera back. Not gated on a frame: when the app pauses,
@@ -160,8 +173,20 @@ class _ScanScreenState extends ConsumerState<ScanScreen>
   /// asynchronously, so the preview is gone before the controller is.
   void _releaseCamera() {
     _initGeneration++;
-    setState(() => _status = _CameraStatus.released);
+    _setStatus(_CameraStatus.released);
     _camera.dispose();
+  }
+
+  void _setStatus(_CameraStatus status) {
+    setState(() => _status = status);
+    // Deferred: this can run from initState, where provider writes are not
+    // allowed.
+    scheduleMicrotask(() {
+      if (!mounted) return;
+      ref
+          .read(cameraBackdropProvider.notifier)
+          .set(status != _CameraStatus.denied);
+    });
   }
 
   Future<void> _onShutter() async {

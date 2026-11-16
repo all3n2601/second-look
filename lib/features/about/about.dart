@@ -1,6 +1,5 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 /// Matches `version:` in pubspec.yaml (a test keeps the two equal).
 const String kAppVersion = '1.0.0+1';

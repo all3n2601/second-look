@@ -20,6 +20,11 @@ class Tokens {
   /// as in the design's `.stamp.c-toss`. Not for use as a fill.
   static const Color tossInk = Color(0xFFB07C00);
 
+  /// Camera view ground and the dark bottom nav under it (design `.nav.d`).
+  static const Color camBackground = Color(0xFF0E1411);
+  static const Color camMuted = Color(0xFF8E9A94);
+  static const Color camBorder = Color(0xFF2A332E);
+
   /// Ground of the amber warning banner (design's `.banner`).
   static const Color warnBanner = Color(0xFFF7E3A6);
 

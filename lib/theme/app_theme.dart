@@ -100,3 +100,29 @@ ThemeData buildTheme() {
     dividerTheme: const DividerThemeData(color: Tokens.paper2, space: 1),
   );
 }
+
+/// Dark bottom navigation shown while the camera is the Scan tab's background
+/// (design `.nav.d`): near-black ground, muted idle items, paper-coloured
+/// selected item.
+NavigationBarThemeData cameraNavTheme() => NavigationBarThemeData(
+  backgroundColor: Tokens.camBackground,
+  elevation: 0,
+  surfaceTintColor: Colors.transparent,
+  indicatorColor: Tokens.camBorder,
+  labelTextStyle: WidgetStateProperty.resolveWith(
+    (states) => _body(
+      12,
+      FontWeight.w600,
+      color: states.contains(WidgetState.selected)
+          ? Tokens.paper
+          : Tokens.camMuted,
+    ),
+  ),
+  iconTheme: WidgetStateProperty.resolveWith(
+    (states) => IconThemeData(
+      color: states.contains(WidgetState.selected)
+          ? Tokens.paper
+          : Tokens.camMuted,
+    ),
+  ),
+);
