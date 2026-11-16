@@ -21,13 +21,13 @@ EvalResult res(
   String? predicted, {
   double confidence = 0.9,
   String kind = 'object',
-  int ms = 1000,
+  int? ms = 1000,
   String? error,
   String file = 'f.jpg',
 }) => EvalResult(
   file: file,
   label: label,
-  latency: Duration(milliseconds: ms),
+  latency: ms == null ? null : Duration(milliseconds: ms),
   kind: error == null ? (predicted == 'unknown' ? 'unknown' : kind) : null,
   categoryId: error == null ? predicted : null,
   confidence: error == null ? confidence : null,
@@ -140,6 +140,28 @@ void main() {
       expect(r.meanLatency, const Duration(milliseconds: 1050));
       expect(report([res('textile', 'textile', ms: 500)]).p95Latency,
           const Duration(milliseconds: 500));
+    });
+
+    test('photos that sent no request are left out of mean and p95', () {
+      final r = report([
+        res('textile', 'textile', ms: 1000),
+        res('textile', 'textile', ms: 3000),
+        res('textile', null, error: 'undecodable photo', ms: null),
+      ]);
+      expect(r.meanLatency, const Duration(milliseconds: 2000));
+      expect(r.p95Latency, const Duration(milliseconds: 3000));
+      // Still counted as a failed, wrong photo.
+      expect(r.total, 3);
+      expect(r.fallbackCount, 1);
+      expect(r.top1Accuracy, closeTo(2 / 3, 1e-9));
+    });
+
+    test('latency is n/a when no photo sent a request', () {
+      final r = report([
+        res('textile', null, error: 'unreadable photo', ms: null),
+      ]);
+      expect(r.meanLatency, isNull);
+      expect(r.p95Latency, isNull);
     });
 
     test('perCategory counts photos and correct answers by label', () {
@@ -329,7 +351,125 @@ void main() {
       });
       final r = await run(c, Uint8List.fromList([1, 2, 3]));
       expect(r.error, 'undecodable photo');
+      expect(r.latency, isNull);
       expect(called, isFalse);
+    });
+  });
+
+  group('run (CLI)', () {
+    late Directory dir;
+    late StringBuffer out;
+    late StringBuffer err;
+
+    setUp(() {
+      dir = Directory.systemTemp.createTempSync('eval_cli_');
+      out = StringBuffer();
+      err = StringBuffer();
+    });
+
+    tearDown(() {
+      // Unreadable fixtures must be readable again to be deleted.
+      for (final f in dir.listSync(recursive: true).whereType<File>()) {
+        Process.runSync('chmod', ['644', f.path]);
+      }
+      dir.deleteSync(recursive: true);
+    });
+
+    File write(String name, List<int> bytes) =>
+        File('${dir.path}/$name')..writeAsBytesSync(bytes);
+
+    final okBody = jsonEncode({
+      'item_name': 'Shirt',
+      'kind': 'object',
+      'category_id': 'textile',
+      'confidence': 0.93,
+      'condition': 'good',
+      'days_left': null,
+      'reusable': true,
+    });
+
+    Future<int> go({
+      Map<String, String> labels = const {'a.jpg': 'textile'},
+      List<String> extra = const [],
+      MockClient? client,
+    }) {
+      write('labels.json', utf8.encode(jsonEncode(labels)));
+      return run(
+        [
+          '--endpoint', 'https://x.supabase.co/functions/v1/identify',
+          '--photos', dir.path,
+          '--labels', '${dir.path}/labels.json',
+          ...extra,
+        ],
+        environment: {'SUPABASE_ANON_KEY': 'k'},
+        client: client ?? MockClient((_) async => http.Response(okBody, 200)),
+        out: out,
+        err: err,
+      );
+    }
+
+    test('an unreadable photo is recorded as a failed result, not a crash',
+        () async {
+      write('a.jpg', jpegWithGps(100, 100));
+      final locked = write('b.jpg', jpegWithGps(100, 100));
+      Process.runSync('chmod', ['000', locked.path]);
+      final code = await go(
+        labels: {'a.jpg': 'textile', 'b.jpg': 'textile'},
+      );
+      expect(code, 0);
+      expect(out.toString(), contains('b.jpg'));
+      expect(out.toString(), contains('unreadable photo'));
+      // Both photos are in the report; the unreadable one is wrong and sent
+      // no request, so it does not distort latency.
+      expect(out.toString(), contains('| Photos | 2 |'));
+      expect(out.toString(), contains('| b.jpg | textile | request failed '
+          '(unreadable photo) | n/a |'));
+    });
+
+    test('photos in the folder without a label are listed in a note',
+        () async {
+      write('a.jpg', jpegWithGps(100, 100));
+      write('lonely.jpg', jpegWithGps(100, 100));
+      write('Other.JPEG', jpegWithGps(100, 100));
+      write('notes.txt', utf8.encode('not a photo'));
+      final code = await go();
+      expect(code, 0);
+      final text = out.toString();
+      expect(text, contains('2 photos have no label'));
+      expect(text, contains('lonely.jpg'));
+      expect(text, contains('Other.JPEG'));
+      expect(text, isNot(contains('notes.txt')));
+    });
+
+    test('no note when every photo is labeled', () async {
+      write('a.jpg', jpegWithGps(100, 100));
+      expect(await go(), 0);
+      expect(out.toString(), isNot(contains('have no label')));
+      expect(out.toString(), isNot(contains('has no label')));
+    });
+
+    test('a bad --timeout is reported and nothing is sent', () async {
+      write('a.jpg', jpegWithGps(100, 100));
+      for (final bad in ['abc', '0', '-3', '1.5', '']) {
+        var called = false;
+        out.clear();
+        err.clear();
+        final code = await go(
+          extra: ['--timeout', bad],
+          client: MockClient((_) async {
+            called = true;
+            return http.Response(okBody, 200);
+          }),
+        );
+        expect(code, 64, reason: '"$bad"');
+        expect(err.toString(), contains('--timeout'), reason: '"$bad"');
+        expect(called, isFalse, reason: '"$bad"');
+      }
+    });
+
+    test('a valid --timeout is accepted', () async {
+      write('a.jpg', jpegWithGps(100, 100));
+      expect(await go(extra: ['--timeout', '12']), 0);
     });
   });
 }

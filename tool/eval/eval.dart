@@ -12,6 +12,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:io' as io show stdout, stderr;
 import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
@@ -44,7 +45,7 @@ Future<EvalResult> evaluatePhoto({
   required List<int> photoBytes,
   Duration timeout = kDefaultTimeout,
 }) async {
-  EvalResult failure(String why, Duration latency) => EvalResult(
+  EvalResult failure(String why, Duration? latency) => EvalResult(
         file: file,
         label: label,
         latency: latency,
@@ -55,7 +56,8 @@ Future<EvalResult> evaluatePhoto({
   try {
     small = downscaleJpeg(Uint8List.fromList(photoBytes));
   } catch (_) {
-    return failure('undecodable photo', Duration.zero);
+    // No request is sent, so there is no latency to report.
+    return failure('undecodable photo', null);
   }
 
   final clock = Stopwatch()..start();
@@ -103,6 +105,23 @@ Future<EvalResult> evaluatePhoto({
   }
 }
 
+const _photoExtensions = {'.jpg', '.jpeg', '.png', '.heic', '.webp'};
+
+/// Photo files in [dir] (by extension, case-insensitive) that have no entry in
+/// [labeled]; sorted. They are not evaluated, so the run lists them.
+List<String> unlabeledPhotos(Directory dir, Set<String> labeled) {
+  final names = <String>[];
+  for (final e in dir.listSync(followLinks: false)) {
+    if (e is! File) continue;
+    final name = e.uri.pathSegments.last;
+    final dot = name.lastIndexOf('.');
+    if (dot < 0) continue;
+    if (!_photoExtensions.contains(name.substring(dot).toLowerCase())) continue;
+    if (!labeled.contains(name)) names.add(name);
+  }
+  return names..sort();
+}
+
 const _usage = '''
 Usage: dart run tool/eval/eval.dart --endpoint <url> --photos <dir> --labels <labels.json> [options]
 
@@ -120,7 +139,15 @@ void main(List<String> args) async {
 }
 
 /// The whole CLI; returns the process exit code.
-Future<int> run(List<String> args) async {
+Future<int> run(
+  List<String> args, {
+  Map<String, String>? environment,
+  http.Client? client,
+  StringSink? out,
+  StringSink? err,
+}) async {
+  final stdout = out ?? io.stdout;
+  final stderr = err ?? io.stderr;
   final opts = <String, String>{};
   for (var i = 0; i < args.length; i++) {
     final a = args[i];
@@ -140,7 +167,7 @@ Future<int> run(List<String> args) async {
       return 64;
     }
   }
-  final anonKey = Platform.environment['SUPABASE_ANON_KEY'] ?? '';
+  final anonKey = (environment ?? Platform.environment)['SUPABASE_ANON_KEY'] ?? '';
   if (anonKey.isEmpty) {
     stderr.writeln('Set the SUPABASE_ANON_KEY environment variable '
         '(the project anon key; it is never written anywhere).');
@@ -151,9 +178,16 @@ Future<int> run(List<String> args) async {
     stderr.writeln('--endpoint is not a valid URL');
     return 64;
   }
-  final timeoutSecs = int.tryParse(opts['timeout'] ?? '');
-  final timeout =
-      timeoutSecs == null ? kDefaultTimeout : Duration(seconds: timeoutSecs);
+  var timeout = kDefaultTimeout;
+  if (opts.containsKey('timeout')) {
+    final secs = int.tryParse(opts['timeout']!.trim());
+    if (secs == null || secs <= 0) {
+      stderr.writeln('--timeout must be a whole number of seconds greater '
+          'than 0 (got "${opts['timeout']}")');
+      return 64;
+    }
+    timeout = Duration(seconds: secs);
+  }
 
   final rulesFile = File(opts['rules'] ?? 'assets/disposal_rules.json');
   final labelsFile = File(opts['labels']!);
@@ -191,28 +225,46 @@ Future<int> run(List<String> args) async {
     return 66;
   }
 
-  final client = http.Client();
+  final unlabeled = unlabeledPhotos(photosDir, labels.keys.toSet());
+  if (unlabeled.isNotEmpty) {
+    stdout.writeln('Note: ${unlabeled.length} '
+        '${unlabeled.length == 1 ? 'photo has' : 'photos have'} no label in '
+        '${labelsFile.path} and ${unlabeled.length == 1 ? 'was' : 'were'} '
+        'skipped:\n  ${unlabeled.join('\n  ')}\n');
+  }
+
+  final httpClient = client ?? http.Client();
   final results = <EvalResult>[];
   var i = 0;
   for (final entry in labels.entries) {
     i++;
-    final bytes = File('${photosDir.path}/${entry.key}').readAsBytesSync();
-    final r = await evaluatePhoto(
-      client: client,
-      endpoint: endpoint,
-      anonKey: anonKey,
-      file: entry.key,
-      label: entry.value,
-      photoBytes: bytes,
-      timeout: timeout,
-    );
+    EvalResult r;
+    try {
+      final bytes = File('${photosDir.path}/${entry.key}').readAsBytesSync();
+      r = await evaluatePhoto(
+        client: httpClient,
+        endpoint: endpoint,
+        anonKey: anonKey,
+        file: entry.key,
+        label: entry.value,
+        photoBytes: bytes,
+        timeout: timeout,
+      );
+    } on FileSystemException {
+      // One bad file must not abort a 60-photo run: record it and go on.
+      r = EvalResult(
+        file: entry.key,
+        label: entry.value,
+        error: 'unreadable photo',
+      );
+    }
     results.add(r);
     stdout.writeln('[$i/${labels.length}] ${entry.key}: '
         'label ${entry.value}, got ${r.predictedLabel}'
         '${r.confidence == null ? '' : ' (${r.confidence!.toStringAsFixed(2)})'}'
         ' in ${formatLatency(r.latency)}');
   }
-  client.close();
+  if (client == null) httpClient.close();
 
   final report = EvalReport(results, validIds: validIds);
   final markdown = renderMarkdown(
@@ -223,12 +275,12 @@ Future<int> run(List<String> args) async {
   stdout
     ..writeln()
     ..write(markdown);
-  final out = opts['out'];
-  if (out != null) {
-    File(out)
+  final outPath = opts['out'];
+  if (outPath != null) {
+    File(outPath)
       ..parent.createSync(recursive: true)
       ..writeAsStringSync(markdown);
-    stdout.writeln('\nWrote $out');
+    stdout.writeln('\nWrote $outPath');
   }
   return 0;
 }

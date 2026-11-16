@@ -14,7 +14,7 @@ class EvalResult {
   const EvalResult({
     required this.file,
     required this.label,
-    required this.latency,
+    this.latency,
     this.kind,
     this.categoryId,
     this.itemName,
@@ -27,8 +27,10 @@ class EvalResult {
   /// Ground-truth category id from labels.json.
   final String label;
 
-  /// Wall-clock time of the identify request (not image prep).
-  final Duration latency;
+  /// Wall-clock time of the identify request (not image prep). Null when no
+  /// request was sent (the photo could not be read or decoded); such photos
+  /// are left out of the mean and p95.
+  final Duration? latency;
 
   /// Fields of the identify response; all null when the request failed.
   final String? kind;
@@ -95,21 +97,26 @@ class EvalReport {
   /// Share of photos that would go to the manual picker; null when empty.
   double? get fallbackRate => total == 0 ? null : fallbackCount / total;
 
-  List<Duration> get _sortedLatencies =>
-      results.map((r) => r.latency).toList()..sort();
+  /// Latencies of the photos that actually sent a request, sorted.
+  List<Duration> get _sortedLatencies => [
+        for (final r in results)
+          if (r.latency != null) r.latency!,
+      ]..sort();
 
-  /// Mean request latency over all photos (failures included).
+  /// Mean request latency over photos that sent a request (failed requests
+  /// included, unreadable and undecodable photos not).
   Duration? get meanLatency {
-    if (total == 0) return null;
-    final us = results.fold<int>(0, (a, r) => a + r.latency.inMicroseconds);
-    return Duration(microseconds: (us / total).round());
+    final all = _sortedLatencies;
+    if (all.isEmpty) return null;
+    final us = all.fold<int>(0, (a, d) => a + d.inMicroseconds);
+    return Duration(microseconds: (us / all.length).round());
   }
 
-  /// 95th percentile latency by nearest rank.
+  /// 95th percentile latency by nearest rank, same population as the mean.
   Duration? get p95Latency {
-    if (total == 0) return null;
     final sorted = _sortedLatencies;
-    final rank = (0.95 * total).ceil().clamp(1, total);
+    if (sorted.isEmpty) return null;
+    final rank = (0.95 * sorted.length).ceil().clamp(1, sorted.length);
     return sorted[rank - 1];
   }
 
@@ -175,7 +182,8 @@ String renderMarkdown(
         'below ${r.threshold}, or it named a category the app does not have. '
         'A failed request counts as wrong and as a fallback. Latency is the '
         'identify request only (image prep excluded) and includes failed '
-        'requests.')
+        'requests; photos that could not be read or decoded sent no request '
+        'and are left out of it.')
     ..writeln()
     ..writeln('## Wrong answers')
     ..writeln();

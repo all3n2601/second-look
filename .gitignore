@@ -1,4 +1,7 @@
 .superpowers/
+# Raw eval photos carry EXIF (GPS, device); keep them out of the repo.
+tool/eval/photos/*
+!tool/eval/photos/.gitkeep
 .env
 *.local.json
 .playwright-mcp/

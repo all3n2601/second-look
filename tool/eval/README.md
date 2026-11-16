@@ -71,8 +71,12 @@ SUPABASE_ANON_KEY=<project anon key> dart run tool/eval/eval.dart \
 ```
 
 Each photo costs one model call. Other options: `--rules <file>` (default
-`assets/disposal_rules.json`) and `--timeout <seconds>` (default 8, like the
-app). Photos run one at a time.
+`assets/disposal_rules.json`) and `--timeout <seconds>` (a whole number above 0,
+default 8 like the app; anything else is rejected). Photos run one at a time.
+A labeled photo that cannot be read or decoded is recorded as a failed result
+(wrong and a fallback) and the run continues; since no request was sent it is
+left out of the latency figures. Photo files in the folder with no label are
+listed in a note and skipped.
 
 The report is printed and, with `--out`, written as markdown. Commit
 `docs/eval-results.md` as measured, weak spots included. Fix the top misses by
