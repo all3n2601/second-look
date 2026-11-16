@@ -18,6 +18,7 @@ class DisposalRule {
     required this.kgPerItem,
     required this.co2ePerItem,
     required this.source,
+    this.nearbyCaveat,
   });
 
   final String id;
@@ -38,6 +39,11 @@ class DisposalRule {
   /// URL of the official page the guidance was taken from.
   final String source;
 
+  /// Optional one-line caveat shown above the drop-off list when [osmFilter]
+  /// is only a proxy (for example every pharmacy) rather than a tag meaning
+  /// "accepts this item".
+  final String? nearbyCaveat;
+
   factory DisposalRule.fromJson(Map<String, dynamic> json) => DisposalRule(
         id: json['id'] as String,
         name: json['name'] as String,
@@ -49,6 +55,7 @@ class DisposalRule {
         kgPerItem: (json['kgPerItem'] as num).toDouble(),
         co2ePerItem: (json['co2ePerItem'] as num).toDouble(),
         source: json['source'] as String,
+        nearbyCaveat: json['nearbyCaveat'] as String?,
       );
 }
 

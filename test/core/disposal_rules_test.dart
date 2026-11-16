@@ -58,6 +58,37 @@ void main() {
     }
   });
 
+  test('no rule has ItemKind.unknown (catches a typo in kind)', () {
+    for (final r in book.all) {
+      expect(r.kind, isNot(ItemKind.unknown), reason: r.id);
+    }
+  });
+
+  test('nearbyCaveat parses: present on sharps, null where absent', () {
+    expect(book.byId('sharps')!.nearbyCaveat, isNotNull);
+    expect(book.byId('battery_alkaline')!.nearbyCaveat, isNull);
+    expect(book.byId('battery_lithium')!.nearbyCaveat, isNull);
+  });
+
+  test('every proxy-filter rule has a non-empty nearbyCaveat', () {
+    const proxies = [
+      'sharps', 'medication', 'propane_cylinder', 'battery_lead_acid',
+    ];
+    for (final id in proxies) {
+      final c = book.byId(id)!.nearbyCaveat;
+      expect(c, isNotNull, reason: id);
+      expect(c!.trim(), isNotEmpty, reason: id);
+    }
+  });
+
+  test('rules whose osmFilter is not a recycling:* tag have a caveat', () {
+    for (final r in book.all) {
+      if (r.osmFilter.isNotEmpty && !r.osmFilter.contains('"recycling:')) {
+        expect(r.nearbyCaveat?.trim(), isNotEmpty, reason: r.id);
+      }
+    }
+  });
+
   test('ScanResult.fromJson parses the contract', () {
     final s = ScanResult.fromJson({
       'item_name': 'AA batteries',
