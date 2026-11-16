@@ -41,8 +41,8 @@ void main() {
     expect(book.byId('battery_lithium'), isNotNull);
   });
 
-  test('rulebook has at least 15 categories', () {
-    expect(book.all.length, greaterThanOrEqualTo(15)); // raised to 40 in Task 14
+  test('rulebook has at least 40 categories', () {
+    expect(book.all.length, greaterThanOrEqualTo(40));
   });
 
   test('rulebook contains all required ids', () {
@@ -71,9 +71,17 @@ void main() {
   });
 
   test('every proxy-filter rule has a non-empty nearbyCaveat', () {
-    const proxies = [
+    // A proxy filter is one that is not a recycling:* "accepts this" tag
+    // (a pharmacy, police station, gas shop, parts shop). The list is
+    // explicit so adding a new proxy rule forces a conscious update here.
+    const proxies = {
       'sharps', 'medication', 'propane_cylinder', 'battery_lead_acid',
-    ];
+    };
+    final actual = book.all
+        .where((r) => r.osmFilter.isNotEmpty && !r.osmFilter.contains('"recycling:'))
+        .map((r) => r.id)
+        .toSet();
+    expect(actual, proxies);
     for (final id in proxies) {
       final c = book.byId(id)!.nearbyCaveat;
       expect(c, isNotNull, reason: id);
@@ -86,6 +94,40 @@ void main() {
       if (r.osmFilter.isNotEmpty && !r.osmFilter.contains('"recycling:')) {
         expect(r.nearbyCaveat?.trim(), isNotEmpty, reason: r.id);
       }
+    }
+  });
+
+  test('rules using the generic recycling:hazardous_waste tag carry a caveat',
+      () {
+    // That tag only means "accepts some hazardous waste", so those rules must
+    // say to call first.
+    for (final r in book.all) {
+      if (r.osmFilter.contains('"recycling:hazardous_waste"')) {
+        expect(r.nearbyCaveat?.trim(), isNotEmpty, reason: r.id);
+      }
+    }
+  });
+
+  test('every category the eval and picker rely on exists, food and hazardous',
+      () {
+    const required = [
+      'produce_fresh', 'bread_baked', 'leftovers_cooked', 'dairy_products',
+      'meat_fish', 'glass_container', 'metal_can', 'plastic_container',
+      'paper_cardboard', 'pizza_box', 'plastic_film', 'foam_packaging',
+      'ceramic_dishware', 'books', 'furniture', 'ewaste_large', 'ink_toner',
+      'aerosol_can', 'chemical_household', 'fire_extinguisher',
+      'smoke_detector', 'thermometer_mercury', 'mattress', 'bicycle', 'hangers',
+    ];
+    for (final id in required) {
+      expect(book.byId(id), isNotNull, reason: id);
+    }
+    for (final id in ['produce_fresh', 'bread_baked', 'leftovers_cooked',
+        'dairy_products', 'meat_fish']) {
+      expect(book.byId(id)!.kind, ItemKind.food, reason: id);
+    }
+    for (final id in ['aerosol_can', 'chemical_household', 'fire_extinguisher',
+        'thermometer_mercury']) {
+      expect(book.byId(id)!.kind, ItemKind.hazardous, reason: id);
     }
   });
 

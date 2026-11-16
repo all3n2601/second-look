@@ -184,6 +184,10 @@ void main() {
     );
     expect(field.textInputAction, TextInputAction.search);
     expect(find.text('Search items'), findsOneWidget);
+    // With 40+ rules the row is below the fold; semantics of off-screen rows
+    // are hidden, so scroll it into view first.
+    await tester.ensureVisible(_row('food_scraps'));
+    await tester.pump();
     expect(
       tester.getSemantics(_row('food_scraps')),
       matchesSemantics(
