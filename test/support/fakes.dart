@@ -1,0 +1,69 @@
+import 'dart:async';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:flutter/material.dart';
+import 'package:mocktail/mocktail.dart';
+import 'package:second_look/core/disposal_rules.dart';
+import 'package:second_look/core/models.dart';
+import 'package:second_look/data/scan_api.dart';
+import 'package:second_look/features/scan/camera_gateway.dart';
+
+/// Camera double: [initResult] false simulates denied permission / no camera.
+class FakeCameraGateway implements CameraGateway {
+  FakeCameraGateway({this.initResult = true});
+
+  final bool initResult;
+  int captures = 0;
+  int disposals = 0;
+
+  @override
+  Future<bool> init() async => initResult;
+
+  @override
+  Widget preview() => const SizedBox.expand(key: ValueKey('fake-preview'));
+
+  @override
+  Future<Uint8List> capture() async {
+    captures++;
+    return Uint8List.fromList([1, 2, 3]);
+  }
+
+  @override
+  void dispose() => disposals++;
+}
+
+/// [ScanApi] whose outcome is completed by the test.
+class FakeScanApi extends Fake implements ScanApi {
+  final Completer<ScanOutcome> completer = Completer<ScanOutcome>();
+  int calls = 0;
+
+  @override
+  Future<ScanOutcome> identify(Uint8List jpegBytes) {
+    calls++;
+    return completer.future;
+  }
+}
+
+RuleBook loadRuleBook() =>
+    RuleBook.fromJson(File('assets/disposal_rules.json').readAsStringSync());
+
+const batteryScan = ScanResult(
+  itemName: 'Lithium-ion battery',
+  kind: ItemKind.hazardous,
+  categoryId: 'battery_lithium',
+  confidence: 0.92,
+  condition: Condition.na,
+  daysLeft: null,
+  reusable: false,
+);
+
+const bananaScan = ScanResult(
+  itemName: 'Bananas',
+  kind: ItemKind.food,
+  categoryId: 'food_scraps',
+  confidence: 0.88,
+  condition: Condition.good,
+  daysLeft: 2,
+  reusable: false,
+);

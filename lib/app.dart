@@ -2,42 +2,93 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import 'core/models.dart';
+import 'features/result/result_screen.dart';
+import 'features/scan/scan_screen.dart';
 import 'theme/app_theme.dart';
 
 final GlobalKey<NavigatorState> _rootNavigatorKey =
     GlobalKey<NavigatorState>(debugLabel: 'root');
 
-/// App routing. Later tasks add `/result`, `/toss`, `/give`, `/use`.
-final GoRouter appRouter = GoRouter(
-  navigatorKey: _rootNavigatorKey,
-  initialLocation: '/scan',
-  routes: [
-    StatefulShellRoute.indexedStack(
-      builder: (context, state, navigationShell) =>
-          AppShell(navigationShell: navigationShell),
-      branches: [
-        StatefulShellBranch(
-          routes: [
-            GoRoute(
-              path: '/scan',
-              builder: (context, state) =>
-                  const _PlaceholderPage(title: 'Scan'),
-            ),
-          ],
+/// Builds the app router. Tests build their own with a different
+/// [initialLocation] / [initialExtra].
+GoRouter buildRouter({String initialLocation = '/scan', Object? initialExtra}) {
+  return GoRouter(
+    navigatorKey: _rootNavigatorKey,
+    initialLocation: initialLocation,
+    initialExtra: initialExtra,
+    routes: [
+      StatefulShellRoute.indexedStack(
+        builder: (context, state, navigationShell) =>
+            AppShell(navigationShell: navigationShell),
+        branches: [
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/scan',
+                builder: (context, state) => const ScanScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/impact',
+                builder: (context, state) =>
+                    const _PlaceholderPage(title: 'Impact'),
+              ),
+            ],
+          ),
+        ],
+      ),
+      // Full-screen routes: no bottom navigation. Tasks 9-13 replace the
+      // placeholder pages.
+      GoRoute(
+        path: '/result',
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (context, state) => ResultScreen(
+          args: state.extra is ResultArgs
+              ? state.extra as ResultArgs
+              : const ResultArgs(),
         ),
-        StatefulShellBranch(
-          routes: [
-            GoRoute(
-              path: '/impact',
-              builder: (context, state) =>
-                  const _PlaceholderPage(title: 'Impact'),
-            ),
-          ],
+      ),
+      GoRoute(
+        path: '/toss',
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (context, state) => _PlaceholderPage(
+          title: 'Toss',
+          detail: state.uri.queryParameters['rule'] ?? '',
         ),
-      ],
-    ),
-  ],
-);
+      ),
+      GoRoute(
+        path: '/give',
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (context, state) => _PlaceholderPage(
+          title: 'Give',
+          detail: state.extra is ScanResult
+              ? (state.extra as ScanResult).itemName
+              : '',
+        ),
+      ),
+      GoRoute(
+        path: '/use',
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (context, state) => _PlaceholderPage(
+          title: 'Use',
+          detail: state.extra is ScanResult
+              ? (state.extra as ScanResult).itemName
+              : '',
+        ),
+      ),
+    ],
+  );
+}
+
+final routerProvider = Provider<GoRouter>((ref) {
+  final router = buildRouter();
+  ref.onDispose(router.dispose);
+  return router;
+});
 
 class SecondLookApp extends ConsumerWidget {
   const SecondLookApp({super.key});
@@ -47,7 +98,7 @@ class SecondLookApp extends ConsumerWidget {
     return MaterialApp.router(
       title: 'Second Look',
       theme: buildTheme(),
-      routerConfig: appRouter,
+      routerConfig: ref.watch(routerProvider),
     );
   }
 }
@@ -85,12 +136,17 @@ class AppShell extends StatelessWidget {
 }
 
 class _PlaceholderPage extends StatelessWidget {
-  const _PlaceholderPage({required this.title});
+  const _PlaceholderPage({required this.title, this.detail = ''});
 
   final String title;
+  final String detail;
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(body: Center(child: Text('$title screen')));
+    return Scaffold(
+      body: Center(
+        child: Text(detail.isEmpty ? '$title screen' : '$title screen: $detail'),
+      ),
+    );
   }
 }
