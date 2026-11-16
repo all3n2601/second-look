@@ -1,0 +1,302 @@
+[
+  {
+    "name": "Boston Zero Waste Day (Sat Nov 21, 2026 only; Boston residents)",
+    "lat": 42.28069,
+    "lng": -71.17869,
+    "address": "315 Gardner St, West Roxbury, MA 02132",
+    "categories": [
+      "paint_oil",
+      "battery_lithium",
+      "battery_lead_acid",
+      "bulb_cfl",
+      "ewaste_small",
+      "ewaste_charger_cable",
+      "small_appliance",
+      "propane_cylinder",
+      "textile"
+    ],
+    "source": "https://www.boston.gov/departments/public-works/recycling-household-electronics"
+  },
+  {
+    "name": "Staples (Brighton)",
+    "lat": 42.35878,
+    "lng": -71.15326,
+    "address": "1660 Soldiers Field Rd, Brighton, MA 02135",
+    "categories": [
+      "ewaste_small",
+      "battery_lithium"
+    ],
+    "source": "https://www.boston.gov/sites/default/files/file/2025/02/Boston%27s%20Circular%20Economy%20Directory_1.pdf"
+  },
+  {
+    "name": "Staples (Dorchester)",
+    "lat": 42.28376,
+    "lng": -71.04483,
+    "address": "757 Gallivan Blvd, Dorchester, MA 02122",
+    "categories": [
+      "ewaste_small",
+      "battery_lithium"
+    ],
+    "source": "https://www.boston.gov/sites/default/files/file/2025/02/Boston%27s%20Circular%20Economy%20Directory_1.pdf"
+  },
+  {
+    "name": "Staples (Downtown Crossing)",
+    "lat": 42.35929,
+    "lng": -71.058,
+    "address": "1 Washington St, Boston, MA 02108",
+    "categories": [
+      "ewaste_small",
+      "battery_lithium"
+    ],
+    "source": "https://www.boston.gov/sites/default/files/file/2025/02/Boston%27s%20Circular%20Economy%20Directory_1.pdf"
+  },
+  {
+    "name": "Best Buy (South Bay)",
+    "lat": 42.32787,
+    "lng": -71.06089,
+    "address": "14 Allstate Rd, Dorchester, MA 02125",
+    "categories": [
+      "ewaste_small"
+    ],
+    "source": "https://www.boston.gov/sites/default/files/file/2025/02/Boston%27s%20Circular%20Economy%20Directory_1.pdf"
+  },
+  {
+    "name": "The Home Depot (West Roxbury)",
+    "lat": 42.27953,
+    "lng": -71.17463,
+    "address": "1213 VFW Pkwy, West Roxbury, MA 02132",
+    "categories": [
+      "battery_lithium",
+      "bulb_cfl"
+    ],
+    "source": "https://www.boston.gov/sites/default/files/file/2025/02/Boston%27s%20Circular%20Economy%20Directory_1.pdf"
+  },
+  {
+    "name": "The Home Depot (South Bay)",
+    "lat": 42.32484,
+    "lng": -71.06465,
+    "address": "5 Allstate Rd, Dorchester, MA 02125",
+    "categories": [
+      "battery_lithium",
+      "bulb_cfl"
+    ],
+    "source": "https://www.boston.gov/sites/default/files/file/2025/02/Boston%27s%20Circular%20Economy%20Directory_1.pdf"
+  },
+  {
+    "name": "Ace Hardware (Beacon Hill)",
+    "lat": 42.35743,
+    "lng": -71.07031,
+    "address": "54 Charles St, Boston, MA 02108",
+    "categories": [
+      "battery_lithium"
+    ],
+    "source": "https://www.boston.gov/sites/default/files/file/2025/02/Boston%27s%20Circular%20Economy%20Directory_1.pdf"
+  },
+  {
+    "name": "Ace Hardware (Charlestown)",
+    "lat": 42.37563,
+    "lng": -71.06519,
+    "address": "9 Austin St, Charlestown, MA 02129",
+    "categories": [
+      "battery_lithium"
+    ],
+    "source": "https://www.boston.gov/sites/default/files/file/2025/02/Boston%27s%20Circular%20Economy%20Directory_1.pdf"
+  },
+  {
+    "name": "Ace Hardware (Allston)",
+    "lat": 42.35504,
+    "lng": -71.13234,
+    "address": "22 Harvard Ave, Allston, MA 02134",
+    "categories": [
+      "battery_lithium",
+      "bulb_cfl"
+    ],
+    "source": "https://www.boston.gov/sites/default/files/file/2025/02/Boston%27s%20Circular%20Economy%20Directory_1.pdf"
+  },
+  {
+    "name": "Apple Back Bay",
+    "lat": 42.3488,
+    "lng": -71.08239,
+    "address": "815 Boylston St, Boston, MA 02116",
+    "categories": [
+      "ewaste_small"
+    ],
+    "source": "https://www.boston.gov/sites/default/files/file/2025/02/Boston%27s%20Circular%20Economy%20Directory_1.pdf"
+  },
+  {
+    "name": "AutoZone (Roxbury)",
+    "lat": 42.31931,
+    "lng": -71.08168,
+    "address": "333 Warren St, Roxbury, MA 02119",
+    "categories": [
+      "battery_lead_acid"
+    ],
+    "source": "https://www.boston.gov/sites/default/files/file/2025/02/Boston%27s%20Circular%20Economy%20Directory_1.pdf"
+  },
+  {
+    "name": "AutoZone (Fields Corner)",
+    "lat": 42.30298,
+    "lng": -71.05932,
+    "address": "1404 Dorchester Ave, Dorchester, MA 02122",
+    "categories": [
+      "battery_lead_acid"
+    ],
+    "source": "https://www.boston.gov/sites/default/files/file/2025/02/Boston%27s%20Circular%20Economy%20Directory_1.pdf"
+  },
+  {
+    "name": "AutoZone (Neponset)",
+    "lat": 42.28508,
+    "lng": -71.04486,
+    "address": "756 Gallivan Blvd, Dorchester, MA 02122",
+    "categories": [
+      "battery_lead_acid"
+    ],
+    "source": "https://www.boston.gov/sites/default/files/file/2025/02/Boston%27s%20Circular%20Economy%20Directory_1.pdf"
+  },
+  {
+    "name": "Goodwill (Roxbury)",
+    "lat": 42.33073,
+    "lng": -71.07986,
+    "address": "1010 Harrison Ave, Boston, MA 02119",
+    "categories": [
+      "ewaste_small",
+      "small_appliance",
+      "textile"
+    ],
+    "source": "https://www.boston.gov/sites/default/files/file/2025/02/Boston%27s%20Circular%20Economy%20Directory_1.pdf"
+  },
+  {
+    "name": "Goodwill (Allston/Brighton)",
+    "lat": 42.35202,
+    "lng": -71.11937,
+    "address": "965 Commonwealth Ave, Boston, MA 02215",
+    "categories": [
+      "ewaste_small",
+      "small_appliance",
+      "textile"
+    ],
+    "source": "https://www.boston.gov/sites/default/files/file/2025/02/Boston%27s%20Circular%20Economy%20Directory_1.pdf"
+  },
+  {
+    "name": "Goodwill (Jamaica Plain)",
+    "lat": 42.31205,
+    "lng": -71.11405,
+    "address": "678 Centre St, Jamaica Plain, MA 02130",
+    "categories": [
+      "ewaste_small",
+      "small_appliance",
+      "textile"
+    ],
+    "source": "https://www.boston.gov/sites/default/files/file/2025/02/Boston%27s%20Circular%20Economy%20Directory_1.pdf"
+  },
+  {
+    "name": "The BYTE Shop",
+    "lat": 42.30814,
+    "lng": -71.11535,
+    "address": "48 South St, Jamaica Plain, MA 02130",
+    "categories": [
+      "ewaste_small"
+    ],
+    "source": "https://www.boston.gov/sites/default/files/file/2025/02/Boston%27s%20Circular%20Economy%20Directory_1.pdf"
+  },
+  {
+    "name": "Boston Police A-1 Downtown (MedReturn kiosk)",
+    "lat": 42.36182,
+    "lng": -71.06029,
+    "address": "40 New Sudbury St, Boston, MA 02114",
+    "categories": [
+      "medication"
+    ],
+    "source": "https://www.boston.gov/government/cabinets/boston-public-health-commission/drug-take-back-kiosks"
+  },
+  {
+    "name": "Boston Police D-4 Back Bay (MedReturn kiosk)",
+    "lat": 42.33945,
+    "lng": -71.06922,
+    "address": "650 Harrison Ave, Boston, MA 02116",
+    "categories": [
+      "medication"
+    ],
+    "source": "https://www.boston.gov/government/cabinets/boston-public-health-commission/drug-take-back-kiosks"
+  },
+  {
+    "name": "Boston Police B-2 Roxbury (MedReturn kiosk)",
+    "lat": 42.32834,
+    "lng": -71.0858,
+    "address": "2400 Washington St, Roxbury, MA 02119",
+    "categories": [
+      "medication"
+    ],
+    "source": "https://www.boston.gov/government/cabinets/boston-public-health-commission/drug-take-back-kiosks"
+  },
+  {
+    "name": "Boston Police D-14 Brighton (MedReturn kiosk)",
+    "lat": 42.34939,
+    "lng": -71.15051,
+    "address": "301 Washington St, Brighton, MA 02135",
+    "categories": [
+      "medication"
+    ],
+    "source": "https://www.boston.gov/government/cabinets/boston-public-health-commission/drug-take-back-kiosks"
+  },
+  {
+    "name": "Boston Police E-13 Jamaica Plain (MedReturn kiosk)",
+    "lat": 42.30969,
+    "lng": -71.10461,
+    "address": "3345 Washington St, Jamaica Plain, MA 02130",
+    "categories": [
+      "medication"
+    ],
+    "source": "https://www.boston.gov/government/cabinets/boston-public-health-commission/drug-take-back-kiosks"
+  },
+  {
+    "name": "Boston Police C-6 South Boston (MedReturn kiosk)",
+    "lat": 42.34116,
+    "lng": -71.05496,
+    "address": "101 West Broadway, South Boston, MA 02127",
+    "categories": [
+      "medication"
+    ],
+    "source": "https://www.boston.gov/government/cabinets/boston-public-health-commission/drug-take-back-kiosks"
+  },
+  {
+    "name": "BPHC Syringe Collection Kiosk (794 Massachusetts Ave)",
+    "lat": 42.33348,
+    "lng": -71.0723,
+    "address": "794 Massachusetts Ave, South End, MA 02118",
+    "categories": [
+      "sharps"
+    ],
+    "source": "https://www.boston.gov/sites/default/files/file/2026/07/No-Cost%20Syringe%20Disposal%20in%20Boston_paper%20copy_v3.3.pdf"
+  },
+  {
+    "name": "BPHC Syringe Collection Kiosk (774 Albany St)",
+    "lat": 42.33347,
+    "lng": -71.07373,
+    "address": "774 Albany St, South End, MA 02118",
+    "categories": [
+      "sharps"
+    ],
+    "source": "https://www.boston.gov/sites/default/files/file/2026/07/No-Cost%20Syringe%20Disposal%20in%20Boston_paper%20copy_v3.3.pdf"
+  },
+  {
+    "name": "BPHC Syringe Collection Kiosk (The Dimock Center)",
+    "lat": 42.31928,
+    "lng": -71.09698,
+    "address": "40 Dimock St, Roxbury, MA 02119",
+    "categories": [
+      "sharps"
+    ],
+    "source": "https://www.boston.gov/sites/default/files/file/2026/07/No-Cost%20Syringe%20Disposal%20in%20Boston_paper%20copy_v3.3.pdf"
+  },
+  {
+    "name": "BPHC Syringe Collection Kiosk (Neponset Health Center)",
+    "lat": 42.28676,
+    "lng": -71.04403,
+    "address": "398 Neponset Ave, Dorchester, MA 02122",
+    "categories": [
+      "sharps"
+    ],
+    "source": "https://www.boston.gov/sites/default/files/file/2026/07/No-Cost%20Syringe%20Disposal%20in%20Boston_paper%20copy_v3.3.pdf"
+  }
+]

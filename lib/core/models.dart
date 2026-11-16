@@ -84,3 +84,26 @@ class ActionOption {
   final String title;
   final String subtitle;
 }
+
+/// A place that accepts an item: from Overpass (OpenStreetMap) or the
+/// bundled seed lists.
+class DropOff {
+  const DropOff({
+    required this.name,
+    required this.lat,
+    required this.lng,
+    required this.address,
+    required this.distanceMeters,
+    required this.source,
+  });
+
+  final String name;
+  final double lat;
+  final double lng;
+  final String? address;
+  final double distanceMeters;
+
+  /// `OpenStreetMap` for live results, otherwise the URL the seed entry was
+  /// taken from.
+  final String source;
+}

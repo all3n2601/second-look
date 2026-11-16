@@ -1,0 +1,10 @@
+{
+  "version": 0.6,
+  "generator": "Overpass API",
+  "elements": [
+    {"type": "node", "id": 1, "lat": 42.3601, "lon": -71.0589, "tags": {"name": "Far Recycler", "addr:housenumber": "10", "addr:street": "Main St", "addr:city": "Boston"}},
+    {"type": "way", "id": 2, "center": {"lat": 42.3398, "lon": -71.0892}, "tags": {"name": "Near Way Store"}},
+    {"type": "node", "id": 3, "tags": {"name": "No Coordinates"}},
+    {"type": "node", "id": 4, "tags": {"amenity": "recycling"}}
+  ]
+}

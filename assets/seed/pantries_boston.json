@@ -1,0 +1,102 @@
+[
+  {
+    "name": "Haley House Food Pantry",
+    "lat": 42.3437,
+    "lng": -71.07402,
+    "address": "23 Dartmouth St, Boston, MA 02116",
+    "categories": [
+      "food_pantry"
+    ],
+    "source": "https://haleyhouse.org/food-pantry/"
+  },
+  {
+    "name": "Allston Brighton Food Pantry",
+    "lat": 42.34881,
+    "lng": -71.15515,
+    "address": "404 Washington St, Brighton, MA 02135",
+    "categories": [
+      "food_pantry"
+    ],
+    "source": "https://abfoodpantry.com/services/"
+  },
+  {
+    "name": "Sojourner House Food Pantry",
+    "lat": 42.32247,
+    "lng": -71.08754,
+    "address": "85 Rockland St, Roxbury, MA 02119",
+    "categories": [
+      "food_pantry"
+    ],
+    "source": "https://www.sojournerhouseboston.org/food-pantry"
+  },
+  {
+    "name": "Church of the Covenant Weekend Emergency Food Pantry",
+    "lat": 42.35217,
+    "lng": -71.07397,
+    "address": "67 Newbury St, Boston, MA 02116",
+    "categories": [
+      "food_pantry"
+    ],
+    "source": "https://www.cominghomedirectory.org/coming-home-post/weekend-emergency-food-pantry-church-covenant/"
+  },
+  {
+    "name": "ABCD Allston/Brighton Neighborhood Opportunity Center Food Pantry",
+    "lat": 42.35068,
+    "lng": -71.16913,
+    "address": "640 Washington St, Brighton, MA 02135",
+    "categories": [
+      "food_pantry"
+    ],
+    "source": "https://bostonabcd.org/location/allston-brighton-noc/"
+  },
+  {
+    "name": "Rosie's Place Food Pantry",
+    "lat": 42.3341,
+    "lng": -71.0769,
+    "address": "889 Harrison Ave, Boston, MA 02118",
+    "categories": [
+      "food_pantry"
+    ],
+    "source": "https://www.rosiesplace.org/"
+  },
+  {
+    "name": "Warwick House / St. Katherine Drexel Food Pantry",
+    "lat": 42.33445,
+    "lng": -71.08784,
+    "address": "175 Ruggles St, Roxbury, MA 02120",
+    "categories": [
+      "food_pantry"
+    ],
+    "source": "https://thescopeboston.org/accordions/where-are-bostons-food-pantries"
+  },
+  {
+    "name": "ABCD Jamaica Plain Food Pantry",
+    "lat": 42.32332,
+    "lng": -71.1022,
+    "address": "30 Bickford St, Jamaica Plain, MA 02130",
+    "categories": [
+      "food_pantry"
+    ],
+    "source": "https://thescopeboston.org/accordions/where-are-bostons-food-pantries"
+  },
+  {
+    "name": "Union United Methodist Church Food Pantry",
+    "lat": 42.34318,
+    "lng": -71.07876,
+    "address": "485 Columbus Ave, Boston, MA 02118",
+    "categories": [
+      "food_pantry"
+    ],
+    "source": "https://thescopeboston.org/accordions/where-are-bostons-food-pantries"
+  },
+  {
+    "name": "Salvation Army Boston Food Pantry",
+    "lat": 42.33976,
+    "lng": -71.07181,
+    "address": "1500 Washington St, Boston, MA 02118",
+    "categories": [
+      "food_pantry"
+    ],
+    "source": "https://thescopeboston.org/accordions/where-are-bostons-food-pantries"
+  }
+]
