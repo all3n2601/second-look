@@ -11,9 +11,17 @@ import 'package:second_look/features/scan/camera_gateway.dart';
 
 /// Camera double: [initResult] false simulates denied permission / no camera.
 class FakeCameraGateway implements CameraGateway {
-  FakeCameraGateway({this.initResult = true, this.captureThrows = false});
+  FakeCameraGateway({
+    this.initResult = true,
+    this.captureThrows = false,
+    this.onInit,
+  });
 
   final bool initResult;
+
+  /// Overrides [initResult] per call (1-based call number), e.g. to hold an
+  /// init open with a Completer.
+  final Future<bool> Function(int call)? onInit;
 
   /// Makes [capture] fail, as when the camera was taken away mid-scan.
   final bool captureThrows;
@@ -24,7 +32,8 @@ class FakeCameraGateway implements CameraGateway {
   @override
   Future<bool> init() async {
     inits++;
-    return initResult;
+    final hook = onInit;
+    return hook != null ? hook(inits) : initResult;
   }
 
   @override

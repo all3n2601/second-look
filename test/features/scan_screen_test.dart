@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -251,6 +253,92 @@ void main() {
       expect(camera.inits, 2);
       expect(find.text('Camera is off'), findsOneWidget);
       expect(find.byType(CircularProgressIndicator), findsNothing);
+    });
+
+    testWidgets('app paused releases the camera without needing a frame, '
+        'resumed restarts exactly once', (tester) async {
+      final camera = FakeCameraGateway();
+      await tester.pumpWidget(_app(camera: camera));
+      await tester.pumpAndSettle();
+      expect(camera.inits, 1);
+
+      // Backgrounding disables frames before observers run; the release must
+      // not wait for one.
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      expect(tester.binding.framesEnabled, isFalse);
+      expect(camera.disposals, 1);
+      expect(camera.inits, 1);
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(camera.inits, 2);
+      expect(camera.disposals, 1);
+      expect(find.byKey(ScanScreen.shutterKey), findsOneWidget);
+    });
+
+    testWidgets('a quiet retry from denied that finishes while hidden ends '
+        'released', (tester) async {
+      final retry = Completer<bool>();
+      final camera = FakeCameraGateway(
+        onInit: (call) async => call == 1 ? false : retry.future,
+      );
+      await tester.pumpWidget(_app(camera: camera));
+      await tester.pumpAndSettle();
+      expect(find.text('Camera is off'), findsOneWidget);
+
+      // Away and back: starts a quiet retry that stays open.
+      await tester.tap(find.text('Pick from list'));
+      await tester.pumpAndSettle();
+      tester.element(find.byKey(const ValueKey('result-no-scan'))).pop();
+      await tester.pumpAndSettle();
+      expect(camera.inits, 2);
+      expect(find.text('Camera is off'), findsOneWidget);
+
+      // Hide again while the retry is in flight, then let it succeed.
+      await tester.tap(find.text('Pick from list'));
+      await tester.pumpAndSettle();
+      expect(camera.disposals, 0);
+      retry.complete(true);
+      await tester.pumpAndSettle();
+      expect(camera.disposals, 1, reason: 'released, not left running');
+
+      // Returning restarts it.
+      tester.element(find.byKey(const ValueKey('result-no-scan'))).pop();
+      await tester.pumpAndSettle();
+      expect(camera.inits, 3);
+      expect(find.byKey(ScanScreen.shutterKey), findsOneWidget);
+    });
+
+    testWidgets('paused mid-start then hidden ends released', (tester) async {
+      final first = Completer<bool>();
+      final camera = FakeCameraGateway(
+        onInit: (call) => call == 1 ? first.future : Future.value(true),
+      );
+      await tester.pumpWidget(_app(camera: camera));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(camera.inits, 1);
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      // A start interrupted only by pausing is left alone.
+      expect(camera.disposals, 0);
+
+      // Hide Scan while still starting (want was already false).
+      final nav = find.byType(NavigationBar);
+      await tester.tap(find.descendant(of: nav, matching: find.text('Impact')));
+      await tester.pump(const Duration(milliseconds: 100));
+
+      first.complete(true);
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(camera.disposals, 1, reason: 'finished while hidden: released');
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(camera.inits, 1, reason: 'still hidden: no restart');
+
+      await tester.tap(find.descendant(of: nav, matching: find.text('Scan')));
+      await tester.pumpAndSettle();
+      expect(camera.inits, 2);
+      expect(find.byKey(ScanScreen.shutterKey), findsOneWidget);
     });
   });
 }

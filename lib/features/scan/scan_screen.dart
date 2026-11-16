@@ -144,18 +144,24 @@ class _ScanScreenState extends ConsumerState<ScanScreen>
     if (!quiet && mounted) setState(() => _status = _CameraStatus.starting);
     final ok = await _camera.init();
     if (!mounted || generation != _initGeneration) return;
+    if (ok && !_wantCamera) {
+      // Finished after the camera stopped being wanted (hidden or app
+      // paused while it was starting, including a quiet retry from denied).
+      _releaseCamera();
+      return;
+    }
     setState(() => _status = ok ? _CameraStatus.ready : _CameraStatus.denied);
   }
 
+  /// Gives the camera back. Not gated on a frame: when the app pauses,
+  /// frames are disabled before lifecycle observers run, so a post-frame
+  /// callback would not fire until resume. The gateway's `preview()` yields
+  /// an empty box as soon as it is disposed and its teardown is queued
+  /// asynchronously, so the preview is gone before the controller is.
   void _releaseCamera() {
     _initGeneration++;
     setState(() => _status = _CameraStatus.released);
-    // Dispose after this frame has removed the preview from the tree, so the
-    // preview never renders a disposed controller. Skipped if a restart was
-    // requested in the meantime (init replaces the old controller itself).
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && _status == _CameraStatus.released) _camera.dispose();
-    });
+    _camera.dispose();
   }
 
   Future<void> _onShutter() async {
