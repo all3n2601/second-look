@@ -38,3 +38,7 @@ Edit `supabase/.env.local` (`ROUTER_BASE_URL`, `ROUTER_API_KEY`, optional `ROUTE
 ## Stop
 
 `tool/local_stack.sh down` stops the functions, the stand-in server and the Docker containers (data is discarded).
+
+## Stand-in model server: network exposure
+
+`mock_router.ts` binds to `127.0.0.1` only (override with `MOCK_ROUTER_HOST`, for example `0.0.0.0` if your Docker setup cannot reach host loopback via `host.docker.internal`). Set `MOCK_ROUTER_DEMO_KEY` to require an `x-demo-key` header on the `/demo/*` control routes. The control queue is capped at 20 entries. It is only a canned-answer stub and is not used when `supabase/.env.local` points at a real router.

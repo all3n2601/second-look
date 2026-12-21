@@ -52,7 +52,7 @@ cmd_up() {
     supabase db reset --local >/dev/null 2>&1 || supabase db reset --local || exit 1
   fi
   apply_overrides
-  start_bg mock_router "$RUN/mock_router.log" deno run --allow-net --allow-read --allow-env=MOCK_ROUTER_PORT supabase/local/mock_router.ts
+  start_bg mock_router "$RUN/mock_router.log" deno run --allow-net --allow-read --allow-env=MOCK_ROUTER_PORT,MOCK_ROUTER_HOST,MOCK_ROUTER_DEMO_KEY supabase/local/mock_router.ts
   start_bg functions "$RUN/functions.log" supabase functions serve --env-file supabase/.env.local
   local anon; anon=$(val ANON_KEY)
   wait_http "http://127.0.0.1:8787/health" "stand-in model server"

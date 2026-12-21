@@ -3,7 +3,7 @@
 // `identify` and `recipes` edge functions and returns canned answers, so the
 // whole local stack can run without a real ROUTER_API_KEY.
 //
-//   deno run --allow-net --allow-read --allow-env=MOCK_ROUTER_PORT supabase/local/mock_router.ts
+//   deno run --allow-net --allow-read --allow-env=MOCK_ROUTER_PORT,MOCK_ROUTER_HOST,MOCK_ROUTER_DEMO_KEY supabase/local/mock_router.ts
 //
 // Control (what the next scan "sees"), a FIFO queue; empty queue = default:
 //   POST /demo/next   {"category":"produce_fresh","confidence":0.9,"days_left":3,"name":"Bananas"}
@@ -12,6 +12,12 @@
 import rules from "../../assets/disposal_rules.json" with { type: "json" };
 
 const PORT = Number(Deno.env.get("MOCK_ROUTER_PORT") ?? "8787");
+// Loopback only by default. Docker Desktop reaches host loopback through
+// host.docker.internal; set MOCK_ROUTER_HOST=0.0.0.0 only if your Docker setup needs it.
+const HOST = Deno.env.get("MOCK_ROUTER_HOST") ?? "127.0.0.1";
+// Optional shared secret for the /demo/* control routes (header x-demo-key).
+const DEMO_KEY = Deno.env.get("MOCK_ROUTER_DEMO_KEY") ?? "";
+const MAX_QUEUE = 20;
 const kinds = new Map(
   (rules as { rules: { id: string; kind: string; name?: string }[] }).rules.map((r) => [r.id, r]),
 );
@@ -75,23 +81,27 @@ function completion(content: unknown) {
 
 Deno.serve({
   port: PORT,
-  hostname: "0.0.0.0",
+  hostname: HOST,
   onListen: () => {
     console.warn("=".repeat(70));
     console.warn("  STAND-IN MODEL SERVER (demo stub). NOT a real vision model.");
-    console.warn(`  Listening on :${PORT}. Answers are canned; no image is analysed.`);
+    console.warn(`  Listening on ${HOST}:${PORT}. Answers are canned; no image is analysed.`);
     console.warn("  Set the next scan: POST /demo/next {category,confidence,days_left,name?}");
     console.warn("=".repeat(70));
   },
 }, async (req) => {
   const { pathname } = new URL(req.url);
   if (pathname === "/health") return json({ ok: true, stub: true });
+  if (pathname.startsWith("/demo/") && DEMO_KEY && req.headers.get("x-demo-key") !== DEMO_KEY) {
+    return json({ error: "missing or wrong x-demo-key" }, 401);
+  }
   if (pathname === "/demo/queue") {
     if (req.method === "DELETE") queue.length = 0;
     return json({ queue, default: DEFAULT });
   }
   if (pathname === "/demo/next" && req.method === "POST") {
     try {
+      if (queue.length >= MAX_QUEUE) return json({ error: "queue full" }, 429);
       const b = await req.json();
       if (typeof b.category !== "string" || !kinds.has(b.category)) return json({ error: `unknown category ${b.category}` }, 400);
       queue.push({
