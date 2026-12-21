@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import 'core/models.dart';
+import 'features/auth/login_screen.dart';
 import 'features/give/give_screen.dart';
 import 'features/give/list_item_screen.dart';
 import 'features/impact/impact_screen.dart';
@@ -11,6 +12,7 @@ import 'features/result/result_screen.dart';
 import 'data/settings_repo.dart';
 import 'features/scan/scan_screen.dart';
 import 'features/settings/settings_screen.dart';
+import 'features/splash/splash_screen.dart';
 import 'features/toss/toss_screen.dart';
 import 'features/use/use_screen.dart';
 import 'providers.dart';
@@ -19,13 +21,37 @@ import 'widgets/pebble_tab_bar.dart';
 
 /// Builds the app router. Tests build their own with a different
 /// [initialLocation] / [initialExtra].
-GoRouter buildRouter({String initialLocation = '/scan', Object? initialExtra}) {
+///
+/// [isSignedIn] lets the router keep signed-in people off `/login` (they only
+/// see it again after signing out). The real app starts at `/splash`, see
+/// [initialRouteProvider]; everything else starts on `/scan`.
+GoRouter buildRouter({
+  String initialLocation = '/scan',
+  Object? initialExtra,
+  bool Function()? isSignedIn,
+}) {
   final rootNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'root');
   return GoRouter(
     navigatorKey: rootNavigatorKey,
     initialLocation: initialLocation,
     initialExtra: initialExtra,
+    redirect: (context, state) {
+      if (state.uri.path == '/login' && (isSignedIn?.call() ?? false)) {
+        return '/scan';
+      }
+      return null;
+    },
     routes: [
+      GoRoute(
+        path: '/splash',
+        builder: (context, state) => const _SplashRoute(),
+      ),
+      GoRoute(
+        path: '/login',
+        builder: (context, state) => LoginScreen(
+          fromSettings: state.uri.queryParameters['from'] == 'settings',
+        ),
+      ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) =>
             AppShell(navigationShell: navigationShell),
@@ -96,8 +122,14 @@ GoRouter buildRouter({String initialLocation = '/scan', Object? initialExtra}) {
   );
 }
 
+/// Where the app opens. Tests keep `/scan`; main() overrides it with `/splash`.
+final initialRouteProvider = Provider<String>((ref) => '/scan');
+
 final routerProvider = Provider<GoRouter>((ref) {
-  final router = buildRouter();
+  final router = buildRouter(
+    initialLocation: ref.read(initialRouteProvider),
+    isSignedIn: () => ref.read(authRepoProvider).currentUser != null,
+  );
   ref.onDispose(router.dispose);
   return router;
 });
@@ -204,6 +236,25 @@ class AppShell extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// After the splash: first run (or after sign out) goes to the login screen,
+/// anyone who already signed in or chose guest goes straight to Scan.
+class _SplashRoute extends ConsumerWidget {
+  const _SplashRoute();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return SplashScreen(
+      onFinished: () {
+        if (!context.mounted) return;
+        final chosen =
+            ref.read(onboardedProvider) ||
+            ref.read(authRepoProvider).currentUser != null;
+        context.go(chosen ? '/scan' : '/login');
+      },
     );
   }
 }

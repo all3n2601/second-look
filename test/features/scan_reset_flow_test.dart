@@ -105,7 +105,12 @@ Future<void> _expectScanReady(
   expect(find.byKey(ScanScreen.shutterKey), findsOneWidget);
   expect(find.text('Taking a look…'), findsNothing);
   expect(find.byKey(ScanScreen.progressKey), findsNothing);
-  expect(find.byType(Image), findsNothing, reason: 'frozen frame is gone');
+  expect(
+    // The logo is an Image too; the frozen frame is the in-memory one.
+    find.byWidgetPredicate((w) => w is Image && w.image is MemoryImage),
+    findsNothing,
+    reason: 'frozen frame is gone',
+  );
   expect(find.text('What are you about to throw out?'), findsOneWidget);
 
   await tester.tap(find.byKey(ScanScreen.shutterKey));
@@ -222,7 +227,10 @@ void main() {
     await tester.tap(find.byKey(AppShell.scanTabKey));
     await tester.pumpAndSettle();
     expect(find.text('Taking a look…'), findsNothing);
-    expect(find.byType(Image), findsNothing);
+    expect(
+      find.byWidgetPredicate((w) => w is Image && w.image is MemoryImage),
+      findsNothing,
+    );
     expect(find.text('What are you about to throw out?'), findsOneWidget);
   });
 }

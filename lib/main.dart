@@ -16,9 +16,14 @@ Future<void> main() async {
   registerFontLicenses(rootBundle);
   await initSupabaseSafely(_supabaseUrl, _supabaseAnonKey);
   final settings = await loadInitialSettings();
+  final entryChosen = await loadEntryChosen();
   runApp(
     ProviderScope(
-      overrides: [initialSettingsProvider.overrideWithValue(settings)],
+      overrides: [
+        initialSettingsProvider.overrideWithValue(settings),
+        initialEntryChosenProvider.overrideWithValue(entryChosen),
+        initialRouteProvider.overrideWithValue('/splash'),
+      ],
       child: const SecondLookApp(),
     ),
   );

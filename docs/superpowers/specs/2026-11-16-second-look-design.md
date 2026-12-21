@@ -1,5 +1,7 @@
 # Second Look — Design
 
+Status: implemented. The visual language described here was replaced by the Pebble redesign (see `2026-11-18-pebble-ui-design.md`); where this spec and the code differ, the code and `README.md` are authoritative.
+
 Working name. Flutter app for Arbiter Hacks V1, **Theme Track: Rethinking Waste**.
 Deadline: Dec 21, 2026, 12:00am EST (35 days from 2026-11-16). Solo build.
 

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../core/haptics.dart';
 import '../../core/units.dart';
@@ -47,6 +48,130 @@ class SettingsGroup extends StatelessWidget {
           if (i > 0) const SizedBox(height: _gap),
           children[i],
         ],
+      ],
+    );
+  }
+}
+
+/// Account: signed-in email and sign out, or the guest note with a way in.
+/// Accounts are optional; guests keep everything on their phone.
+class AccountSection extends ConsumerWidget {
+  const AccountSection({super.key});
+
+  static const Key signInKey = ValueKey('account-sign-in');
+  static const Key signOutKey = ValueKey('account-sign-out');
+
+  Future<void> _signOut(BuildContext context, WidgetRef ref) async {
+    final ok = await showConfirmSheet(
+      context,
+      emoji: '\u{1F44B}',
+      title: 'Sign out?',
+      body:
+          'You can sign back in any time. Your scans and impact stay on '
+          'this phone.',
+      confirmLabel: 'Sign out',
+      cancelLabel: 'Stay signed in',
+      destructive: false,
+    );
+    if (!ok || !context.mounted) return;
+    final router = GoRouter.of(context);
+    await ref.read(authRepoProvider).signOut();
+    await ref.read(onboardedProvider.notifier).clear();
+    router.go('/login');
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final repo = ref.watch(authRepoProvider);
+    final async = ref.watch(authStateProvider);
+    final user = async.hasValue ? async.value : repo.currentUser;
+    if (user != null) {
+      return SettingsGroup(
+        title: 'Account',
+        children: [
+          PebbleCard(
+            child: Row(
+              children: [
+                const PebbleLeading(
+                  emoji: '\u{1F642}',
+                  tint: Tokens.useTint,
+                  ink: Tokens.useInk,
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Signed in',
+                        style: TextStyle(
+                          fontFamily: Tokens.fontFamily,
+                          fontWeight: FontWeight.w900,
+                          fontSize: 16,
+                          color: Tokens.ink,
+                        ),
+                      ),
+                      Text(
+                        user.email ?? 'Your account',
+                        key: const ValueKey('account-email'),
+                        style: _small(),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          PebbleNavTile(
+            key: signOutKey,
+            leading: const PebbleLeading(
+              emoji: '\u{1F6AA}',
+              tint: Tokens.errorTint,
+              ink: Tokens.error,
+            ),
+            title: 'Sign out',
+            onTap: () => _signOut(context, ref),
+          ),
+        ],
+      );
+    }
+    return SettingsGroup(
+      title: 'Account',
+      children: [
+        PebbleCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'You are using Second Look as a guest',
+                style: TextStyle(
+                  fontFamily: Tokens.fontFamily,
+                  fontWeight: FontWeight.w900,
+                  fontSize: 16,
+                  height: 1.3,
+                  color: Tokens.ink,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                repo.available
+                    ? 'Everything stays on your phone. An account is optional.'
+                    : 'Everything stays on your phone. Accounts are not set up '
+                          'in this build.',
+                style: _small(),
+              ),
+              if (repo.available) ...[
+                const SizedBox(height: 14),
+                PebbleButton(
+                  key: signInKey,
+                  label: 'Sign in or create account',
+                  color: Tokens.give,
+                  onPressed: () => context.push('/login?from=settings'),
+                ),
+              ],
+            ],
+          ),
+        ),
       ],
     );
   }

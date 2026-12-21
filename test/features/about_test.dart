@@ -10,6 +10,7 @@ import 'package:second_look/features/about/about.dart';
 import 'package:second_look/features/impact/impact_screen.dart';
 import 'package:second_look/providers.dart';
 import 'package:second_look/theme/app_theme.dart';
+import 'package:second_look/widgets/brand_mark.dart';
 import 'package:second_look/widgets/pebble_sheet.dart';
 
 import '../support/load_fonts.dart';
@@ -88,6 +89,14 @@ void main() {
     expect(find.byType(LicensePage), findsNothing);
     expect(find.text('Second Look'), findsOneWidget);
     expect(find.text('Version $kAppVersion'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(PebbleSheet),
+        matching: find.byType(BrandLockup),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Use it. Give it. Toss it right.'), findsOneWidget);
     expect(find.text('How it works'), findsOneWidget);
     for (final step in ['Scan it', 'Get one answer', 'Do it']) {
       expect(find.text(step), findsOneWidget, reason: step);

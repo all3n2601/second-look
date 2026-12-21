@@ -10,6 +10,7 @@ import 'package:uuid/uuid.dart';
 
 import 'core/disposal_rules.dart';
 import 'core/models.dart';
+import 'data/auth_repo.dart';
 import 'data/diversion_repo.dart';
 import 'data/dropoff_repo.dart';
 import 'data/listing_repo.dart';
@@ -99,6 +100,63 @@ class SettingsNotifier extends Notifier<AppSettings> {
         await ref.read(settingsRepoProvider).clear();
       } catch (_) {}
     }();
+  }
+}
+
+// --- Accounts --------------------------------------------------------------
+
+/// Accounts are optional. Claims on the swap board still use the device id
+/// below, signed in or not.
+final authRepoProvider = Provider<AuthRepo>((ref) => createAuthRepo());
+
+/// The signed-in person, or null for guests. Emits the current value first.
+final authStateProvider = StreamProvider<AuthUser?>((ref) async* {
+  final repo = ref.watch(authRepoProvider);
+  yield repo.currentUser;
+  yield* repo.userChanges;
+});
+
+const _entryChosenKey = 'entry_chosen';
+
+/// Whether the person already signed in or chose guest, read before the first
+/// frame (see main.dart) so the splash knows where to go.
+final initialEntryChosenProvider = Provider<bool>((ref) => false);
+
+/// Reads the persisted "entry chosen" flag. Never throws.
+Future<bool> loadEntryChosen() async {
+  try {
+    return (await SharedPreferences.getInstance()).getBool(_entryChosenKey) ??
+        false;
+  } catch (_) {
+    return false;
+  }
+}
+
+final onboardedProvider = NotifierProvider<OnboardedNotifier, bool>(
+  OnboardedNotifier.new,
+);
+
+/// True once the person signed in or chose "Continue as guest".
+class OnboardedNotifier extends Notifier<bool> {
+  @override
+  bool build() => ref.read(initialEntryChosenProvider);
+
+  Future<void> _persist(bool v) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(_entryChosenKey, v);
+    } catch (_) {}
+  }
+
+  Future<void> markChosen() {
+    state = true;
+    return _persist(true);
+  }
+
+  /// Back to the login screen next time (after sign out).
+  Future<void> clear() {
+    state = false;
+    return _persist(false);
   }
 }
 

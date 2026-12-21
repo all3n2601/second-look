@@ -11,3 +11,4 @@ export 'pebble_section_header.dart';
 export 'pebble_sheet.dart';
 export 'pebble_tab_bar.dart';
 export 'pebble_tiles.dart';
+export 'brand_mark.dart';

@@ -19,6 +19,7 @@ class SettingsScreen extends StatelessWidget {
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          AccountSection(),
           ScanningSection(),
           LocationSection(),
           UnitsSection(),

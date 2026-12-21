@@ -49,6 +49,8 @@ class ScanScreen extends ConsumerStatefulWidget {
   @visibleForTesting
   static const Key aiOffSettingsKey = ValueKey('scan-ai-off-settings');
   @visibleForTesting
+  static const Key brandKey = ValueKey('scan-brand');
+  @visibleForTesting
   static const Key recentStripKey = ValueKey('recent-strip');
 
   @override
@@ -312,50 +314,130 @@ class _ScanScreenState extends ConsumerState<ScanScreen>
 
     final ready = _status == _CameraStatus.ready;
     return PebbleScaffold(
-      title: 'What are you about to throw out?',
-      subtitle: "Point at it. We'll tell you the best thing to do.",
-      actions: const [PebbleGearButton()],
       scroll: false,
       padding: EdgeInsets.zero,
-      body: LayoutBuilder(
-        builder: (context, constraints) {
-          final scans = ref.watch(recentScansProvider).value;
-          final hasRecent = !_identifying && (scans?.isNotEmpty ?? false);
-          // Room left for the card once the link and the strip are placed.
-          final below = _kLinkHeight + (hasRecent ? _kRecentHeight : 0);
-          final bottomInset = MediaQuery.paddingOf(context).bottom;
-          final stageHeight = math.max(
-            260.0,
-            constraints.maxHeight - below - bottomInset - 8,
-          );
-          return SingleChildScrollView(
-            physics: const ClampingScrollPhysics(),
-            padding: EdgeInsets.only(bottom: bottomInset + 8),
-            child: Column(
-              children: [
-                SizedBox(
-                  height: stageHeight,
-                  child: _Stage(
-                    camera: ready ? _camera.preview() : null,
-                    starting: _status == _CameraStatus.starting,
-                    frame: _frozenFrame,
-                    identifying: _identifying,
-                    shutterEnabled: ready && !_identifying,
-                    onShutter: _onShutter,
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Padding(
+            padding: EdgeInsets.fromLTRB(Tokens.pagePad, 10, Tokens.pagePad, 0),
+            child: _ScanHeader(
+              subtitle: "Point at it. We'll tell you the best thing to do.",
+            ),
+          ),
+          Expanded(
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final scans = ref.watch(recentScansProvider).value;
+                final hasRecent = !_identifying && (scans?.isNotEmpty ?? false);
+                // Room left for the card once the link and the strip are placed.
+                final below = _kLinkHeight + (hasRecent ? _kRecentHeight : 0);
+                final bottomInset = MediaQuery.paddingOf(context).bottom;
+                final stageHeight = math.max(
+                  260.0,
+                  constraints.maxHeight - below - bottomInset - 8,
+                );
+                return SingleChildScrollView(
+                  physics: const ClampingScrollPhysics(),
+                  padding: EdgeInsets.only(bottom: bottomInset + 8),
+                  child: Column(
+                    children: [
+                      SizedBox(
+                        height: stageHeight,
+                        child: _Stage(
+                          camera: ready ? _camera.preview() : null,
+                          starting: _status == _CameraStatus.starting,
+                          frame: _frozenFrame,
+                          identifying: _identifying,
+                          shutterEnabled: ready && !_identifying,
+                          onShutter: _onShutter,
+                        ),
+                      ),
+                      _PickFromListLink(
+                        onTap: () {
+                          tapHaptic(ref);
+                          context.push('/result', extra: const ResultArgs());
+                        },
+                      ),
+                      if (hasRecent) const _RecentStrip(),
+                    ],
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Scan header: the logo with the wordmark and the gear on one row, then the
+/// headline (the screen's semantic header) and an optional subtitle.
+class _ScanHeader extends StatelessWidget {
+  const _ScanHeader({this.subtitle});
+
+  final String? subtitle;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            const BrandMark(size: 36),
+            const SizedBox(width: 10),
+            Expanded(
+              child: ExcludeSemantics(
+                child: Text(
+                  'Second Look',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  key: ScanScreen.brandKey,
+                  style: TextStyle(
+                    fontFamily: Tokens.fontFamily,
+                    fontWeight: FontWeight.w900,
+                    fontSize: 19,
+                    height: 1.1,
+                    color: Tokens.ink,
                   ),
                 ),
-                _PickFromListLink(
-                  onTap: () {
-                    tapHaptic(ref);
-                    context.push('/result', extra: const ResultArgs());
-                  },
-                ),
-                if (hasRecent) const _RecentStrip(),
-              ],
+              ),
             ),
-          );
-        },
-      ),
+            const SizedBox(width: 10),
+            const PebbleGearButton(),
+          ],
+        ),
+        const SizedBox(height: 14),
+        Semantics(
+          header: true,
+          child: const Text(
+            'What are you about to throw out?',
+            style: TextStyle(
+              fontFamily: Tokens.fontFamily,
+              fontWeight: FontWeight.w900,
+              fontSize: 27,
+              height: 1.12,
+              color: Tokens.ink,
+            ),
+          ),
+        ),
+        if (subtitle != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(
+              subtitle!,
+              style: const TextStyle(
+                fontFamily: Tokens.fontFamily,
+                fontWeight: FontWeight.w700,
+                fontSize: 15,
+                height: 1.35,
+                color: Tokens.muted,
+              ),
+            ),
+          ),
+      ],
     );
   }
 }
@@ -868,11 +950,10 @@ class _CameraOff extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return PebbleScaffold(
-      title: 'What are you about to throw out?',
-      actions: const [PebbleGearButton()],
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          const _ScanHeader(),
           const SizedBox(height: 20),
           PebbleCard(
             radius: Tokens.rHero,
@@ -930,11 +1011,10 @@ class _AiOff extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return PebbleScaffold(
-      title: 'What are you about to throw out?',
-      actions: const [PebbleGearButton()],
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          const _ScanHeader(),
           const SizedBox(height: 20),
           PebbleCard(
             key: ScanScreen.aiOffKey,

@@ -61,42 +61,21 @@ class AboutSheet extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
-          children: [
-            const Medallion(
-              emoji: '👀',
-              size: 64,
-              tint: Tokens.giveTint,
-              shadowColor: Tokens.give,
-            ),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Semantics(
-                    header: true,
-                    child: const Text(
-                      'Second Look',
-                      style: TextStyle(
-                        fontFamily: Tokens.fontFamily,
-                        fontWeight: FontWeight.w900,
-                        fontSize: 26,
-                        height: 1.1,
-                        color: Tokens.ink,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    'Version $kAppVersion',
-                    key: const ValueKey('about-version'),
-                    style: _body(),
-                  ),
-                ],
-              ),
-            ),
-          ],
+        Semantics(
+          header: true,
+          explicitChildNodes: true,
+          child: const BrandLockup(
+            markSize: 72,
+            axis: Axis.vertical,
+            tagline: 'Use it. Give it. Toss it right.',
+          ),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          'Version $kAppVersion',
+          key: const ValueKey('about-version'),
+          textAlign: TextAlign.center,
+          style: _body(),
         ),
         const PebbleSectionHeader(
           'How it works',

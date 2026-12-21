@@ -53,6 +53,9 @@ dependencies:
 dev_dependencies:
   flutter_test:
     sdk: flutter
+  # Drives the scripted demo recording (integration_test/demo_flow_test.dart).
+  integration_test:
+    sdk: flutter
 
   # The "flutter_lints" package below contains a set of recommended lints to
   # encourage good coding practices. The lint set provided by the package is
@@ -78,6 +81,7 @@ flutter:
   assets:
     - assets/
     - assets/seed/
+    - assets/icon/icon.png
     # SIL OFL texts, registered with LicenseRegistry (lib/features/about).
     - assets/fonts/OFL-Nunito.txt
 

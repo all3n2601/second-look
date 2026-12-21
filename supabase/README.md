@@ -1,6 +1,6 @@
 # Supabase backend
 
-Contains the schema, demo seed and the `identify` and `recipes` edge functions. Deployed to project `fldyadktabmkosfmmyrq` (migrations 0001 to 0003, seed, both functions with `--no-verify-jwt`). Both functions call an OpenAI-compatible chat-completions endpoint (a hosted 9router) through `functions/_shared/llm.ts`; the commands below are the one-time setup.
+Contains the schema, demo seed and the `identify` and `recipes` edge functions. Recorded as deployed to project `fldyadktabmkosfmmyrq` (migrations 0001 to 0003, seed, both functions with `--no-verify-jwt`); that deployment and the live checks below were not re-run when these docs were last refreshed. Both functions call an OpenAI-compatible chat-completions endpoint (a hosted 9router) through `functions/_shared/llm.ts`, with the secrets `ROUTER_BASE_URL`, `ROUTER_API_KEY` and `ROUTER_MODEL` (default `cc/claude-haiku-4-5-20251001`); the commands below are the one-time setup.
 
 Layout:
 
@@ -9,7 +9,7 @@ Layout:
 - `migrations/0003_privacy.sql`: clients can no longer read `listings.device_id`. It revokes all table privileges on `public.listings` from `anon` / `authenticated`, grants back `insert` and a column-level `select` on `id, title, photo_url, category_id, lat, lng, status, is_demo, created_at` (RLS still limits rows to open listings), and tightens `listings_insert` so `photo_url` must be null or match an anchored regex: `^https://[a-z0-9]{20}\.supabase\.co/storage/v1/object/public/listing-photos/[A-Za-z0-9._/-]+$` and contain no `..` (500 characters at most). That confines the host to `*.supabase.co` project hosts and rules out userinfo, ports, query strings, fragments, spaces and percent-encoding. The app's own uploaded URL (`getPublicUrl`) has exactly this shape (`test/data/listing_photo_url_test.dart` runs the pattern from the migration file). `nearby_listings` (security invoker) never touches `device_id`, so it keeps working under the column grants; `claim_listing` is security definer and runs as the table owner, so it still reads and updates `device_id` and `status`. The app inserts with `.select('id')` only (never `select *`), which the column grant allows.
 - `seed.sql`: 25 DEMO listings near Northeastern (`is_demo = true`, `device_id = 'demo-seed'`).
 - `functions/identify/`: `validate.ts` (contract check, including kind/category consistency against the rules), `handler.ts` (testable core), `index.ts` (model call via `_shared/llm.ts` and `Deno.serve`).
-- `functions/recipes/`: `POST { item_name, days_left }` (`days_left` an integer 0 to 365 or null, otherwise 400) -> `{ recipes: [{ title, steps }] }`. `validate.ts` (`validateRecipes`: keeps only fully conforming recipes, 2 to 3 of them, title up to 80 chars and steps up to 240 chars (the prompt asks for 60 and 160, so the server is a little looser), at least 2 steps with more than 6 cut to the first 6, otherwise `[]`), `handler.ts` (testable core: 405 non-POST, 413 over 4 KB, 400 bad body, otherwise always 200 with `{ recipes: [] }` on any model failure), `index.ts` (Anthropic call with `claude-haiku-5-5`; the item name arrives from a model reading a photo, so the prompt treats it as untrusted data and it is sent only as a JSON string value).
+- `functions/recipes/`: `POST { item_name, days_left }` (`days_left` an integer 0 to 365 or null, otherwise 400) -> `{ recipes: [{ title, steps }] }`. `validate.ts` (`validateRecipes`: keeps only fully conforming recipes, 2 to 3 of them, title up to 80 chars and steps up to 240 chars (the prompt asks for 60 and 160, so the server is a little looser), at least 2 steps with more than 6 cut to the first 6, otherwise `[]`), `handler.ts` (testable core: 405 non-POST, 413 over 4 KB, 400 bad body, otherwise always 200 with `{ recipes: [] }` on any model failure), `index.ts` (model call via `_shared/llm.ts`, `max_tokens` 1000; the item name arrives from a model reading a photo, so the prompt treats it as untrusted data and it is sent only as a JSON string value).
 - `functions/_shared/extract_json.ts`: model reply parsing (first JSON object, tolerates fences and prose), used by both functions.
 - `functions/_shared/disposal_rules.json`: copy of `assets/disposal_rules.json`. Refresh with `tool/sync_rules.sh` whenever the rules change, before deploying.
 
@@ -48,11 +48,11 @@ The functions are invoked with the project's anon key as a bearer token. Put `SU
 **Pick one key option before you deploy (this decides whether scans work at all).** Edge Functions deploy with `verify_jwt = true` by default, which only accepts a key that is a JWT. A Supabase project created recently may show only the new `sb_publishable_...` keys, and those are not JWTs, so the gateway answers every call with `401` and every scan ends in the Result screen's "Can't reach the scanner right now" banner. Either:
 
 - **Use the legacy anon JWT key.** In the dashboard open Project Settings, API Keys, "Legacy anon, service_role API keys" and copy the `anon` key (it starts with `eyJ`). Use it as `SUPABASE_ANON_KEY` in the app and in the curl checks. Never use the `service_role` key. Or
-- **Deploy both functions without JWT verification**, as a conscious choice: `supabase functions deploy identify --no-verify-jwt` and `supabase functions deploy recipes --no-verify-jwt`. The client key is public by design, so the gateway check adds little here; the real protection is the input caps in the functions and the spend limit on the Anthropic key (next step). Anyone who finds the function URL can call it either way.
+- **Deploy both functions without JWT verification**, as a conscious choice: `supabase functions deploy identify --no-verify-jwt` and `supabase functions deploy recipes --no-verify-jwt`. The client key is public by design, so the gateway check adds little here; the real protection is the input caps in the functions and the spend limit on the router key (next step). Anyone who finds the function URL can call it either way.
 
 This repo deliberately does not commit `supabase/config.toml` and does not weaken JWT verification itself; the choice is yours.
 
-**Before the repo or the app is public: set a spend or rate limit on the key the router uses for these models** (in the router dashboard or the upstream provider console). `identify` and `recipes` have no per-user rate limit, so anyone holding the public client key can spend your Anthropic credit; the spend limit is the only cap.
+**Before the repo or the app is public: set a spend or rate limit on the key the router uses for these models** (in the router dashboard or the upstream provider console). `identify` and `recipes` have no per-user rate limit, so anyone holding the public client key can spend your model credit; the spend limit is the only cap.
 
 ## Verify live
 
@@ -88,7 +88,7 @@ curl -sS -X POST "https://<PROJECT_REF>.supabase.co/functions/v1/recipes" \
   -d '{"item_name":"bananas","days_left":2}'
 ```
 
-Expected: HTTP 200 and `{"recipes":[...]}` with 2 to 3 recipes, each with a short title and 2 to 6 short steps. Also check: a GET gives `405`, `{"item_name":""}` gives `400`, a body over 4 KB gives `413`, and with the Anthropic key unset the response is still `200` with `{"recipes":[]}` (the app then shows a plain tip). `supabase functions logs recipes` shows why you only ever get empty lists.
+Expected: HTTP 200 and `{"recipes":[...]}` with 2 to 3 recipes, each with a short title and 2 to 6 short steps. Also check: a GET gives `405`, `{"item_name":""}` gives `400`, a body over 4 KB gives `413`, and with the router secrets unset the response is still `200` with `{"recipes":[]}` (the app then shows a plain tip). `supabase functions logs recipes` shows why you only ever get empty lists.
 
 The app waits 8 s for `recipes`; if live calls regularly take longer than that, raise `ScanApi`'s timeout or lower `max_tokens` (currently 1000) in `recipes/index.ts`.
 
@@ -132,6 +132,16 @@ Earlier migrations (0001, 0002):
 Tested on a throwaway local Postgres 17 with roles `anon` / `authenticated`: 0001 (minus `create extension postgis` and the gist index) plus 0002 applied cleanly; as `anon`, `nearby_listings` returned only open listings of the category within the radius, nearest first, honoured a 500 m radius, returned nothing for out-of-range coordinates, clamped a huge radius, and dropped a listing right after `claim_listing` closed it; the bucket row had the intended limits; `anon` could insert into `storage.objects` for `listing-photos` and was rejected for another bucket and could not select.
 
 Not tested: **PostGIS is not installed locally**, so those runs used stand-in `geography`/`st_*` functions (spherical distance over a `point`) in place of the real ones. Real `ST_DWithin`/`ST_Distance` semantics, the gist index being used (check with `explain`), and `create extension postgis` placement (`public` vs `extensions` schema; the function's `search_path` includes both) are unverified. The `storage` schema was also a stand-in; the real Supabase Storage upload path (`uploadBinary`, public URL) is unverified.
+
+## Trust model (device id; accounts are optional and not yet used by policies)
+
+The app offers optional email sign-in (Supabase Auth), but no table, policy or function uses `auth.uid()` yet, so the database still cannot tell clients apart. Know what that means:
+
+- `claim_listing(listing_id, device_id)` trusts the `device_id` it is given. Anyone with the public key can claim as any device id.
+- `diversions` accepts inserts from any client (`with check (true)`) and clients cannot read it back, so the table is write-only noise if abused.
+- `listings` accepts inserts from any client that passes the policy checks (open, non-demo, valid coordinates, title and `photo_url` limits). Clients cannot read `device_id`, update or delete.
+- The `listing-photos` bucket accepts anonymous uploads (insert-only, 2 MB, jpeg/png/webp) and is publicly readable.
+- `identify` and `recipes` have size caps but no per-user rate limit; the spend limit on the router key is the only cap.
 
 ## Limitation: no pickup flow
 

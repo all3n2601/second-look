@@ -1,5 +1,7 @@
 # Second Look: Pebble UI redesign
 
+Status: implemented in commit f0d6962 (Pebble UI, plus a full Settings screen that this spec did not cover: `lib/features/settings/`, `lib/data/settings_repo.dart`). The current design tokens, widget kit and settings are documented in `README.md`. Legacy `StampBadge` and the old token names it uses are still in the tree but unused.
+
 Date: 2026-11-18. Supersedes the "Disposition Tag" visual language in `design/screens.html`. The product spec (`2026-11-16-second-look-design.md`) is unchanged: this is a new look and new words, not new features.
 
 ## Intent and why

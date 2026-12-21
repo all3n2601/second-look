@@ -20,6 +20,7 @@ import 'package:second_look/features/settings/settings_screen.dart';
 import 'package:second_look/providers.dart';
 import 'package:second_look/theme/tokens.dart';
 import 'package:second_look/widgets/pebble_button.dart';
+import 'package:second_look/widgets/brand_mark.dart';
 import 'package:second_look/widgets/pebble_card.dart';
 
 import '../support/fakes.dart';
@@ -62,6 +63,8 @@ void main() {
       expect(find.text('Not sure? Pick from a list'), findsOneWidget);
       expect(find.byKey(ScanScreen.shutterKey), findsNothing);
       expect(find.byKey(PebbleGearButton.buttonKey), findsOneWidget);
+      expect(find.byKey(ScanScreen.brandKey), findsOneWidget);
+      expect(find.text('What are you about to throw out?'), findsOneWidget);
 
       await tester.tap(find.text('Not sure? Pick from a list'));
       await tester.pumpAndSettle();
@@ -79,6 +82,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('What are you about to throw out?'), findsOneWidget);
+    expect(find.byKey(ScanScreen.brandKey), findsOneWidget);
+    expect(find.text('Second Look'), findsOneWidget);
+    expect(find.byType(BrandMark), findsOneWidget);
+    expect(tester.getSize(find.byType(BrandMark)), const Size(36, 36));
     expect(
       find.text("Point at it. We'll tell you the best thing to do."),
       findsOneWidget,
@@ -682,4 +689,25 @@ void main() {
       },
     );
   });
+
+  for (final size in [const Size(320, 568), const Size(390, 844)]) {
+    testWidgets('scan header does not overflow at $size with large text', (
+      tester,
+    ) async {
+      tester.view.physicalSize = size * 2;
+      tester.view.devicePixelRatio = 2;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        _app(
+          camera: FakeCameraGateway(),
+          settings: const AppSettings(textScale: TextScaleChoice.large),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.byKey(ScanScreen.brandKey), findsOneWidget);
+      expect(find.text('What are you about to throw out?'), findsOneWidget);
+      expect(find.byKey(PebbleGearButton.buttonKey), findsOneWidget);
+    });
+  }
 }
