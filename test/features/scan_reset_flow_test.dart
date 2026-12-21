@@ -16,6 +16,7 @@ import 'package:second_look/features/scan/scan_screen.dart';
 import 'package:second_look/features/toss/toss_screen.dart'
     show tileProviderFactoryProvider;
 import 'package:second_look/providers.dart';
+import 'package:second_look/widgets/pebble_button.dart';
 
 import '../support/fakes.dart';
 import '../support/load_fonts.dart';
@@ -60,7 +61,10 @@ class _Rig {
     ruleBookProvider.overrideWith((ref) => loadRuleBook()),
     scanCacheProvider.overrideWithValue(InMemoryScanCache()),
     scanApiProvider.overrideWith((ref) async => _scanApi ?? api),
-    diversionLoggerProvider.overrideWithValue((Tier tier, DisposalRule rule) async {
+    diversionLoggerProvider.overrideWithValue((
+      Tier tier,
+      DisposalRule rule,
+    ) async {
       logged.add((tier, rule.id));
     }),
     dropOffRepoProvider.overrideWith((ref) => FakeDropOffRepo(const [])),
@@ -99,48 +103,57 @@ Future<void> _expectScanReady(
   required int identifiesSoFar,
 }) async {
   expect(find.byKey(ScanScreen.shutterKey), findsOneWidget);
-  expect(find.text('Identifying…'), findsNothing);
+  expect(find.text('Taking a look…'), findsNothing);
   expect(find.byKey(ScanScreen.progressKey), findsNothing);
   expect(find.byType(Image), findsNothing, reason: 'frozen frame is gone');
-  expect(find.text("Point at something you're about to throw out"),
-      findsOneWidget);
+  expect(find.text('What are you about to throw out?'), findsOneWidget);
 
   await tester.tap(find.byKey(ScanScreen.shutterKey));
   await tester.pumpAndSettle();
   expect(rig.api.calls, identifiesSoFar + 1, reason: 'shutter was enabled');
   expect(rig.camera.captures, identifiesSoFar + 1);
-  expect(find.byKey(const ValueKey('result-block')), findsOneWidget,
-      reason: 'second scan reached Result');
+  expect(
+    find.byKey(const ValueKey('result-block')),
+    findsOneWidget,
+    reason: 'second scan reached Result',
+  );
 }
 
 void main() {
   setUpAll(loadAppFonts);
 
-  testWidgets('Toss: shutter -> Result -> Toss -> Mark done -> Scan is ready '
-      'for a second scan', (tester) async {
-    final rig = _Rig(batteryScan);
-    await _pump(tester, rig);
-    await _scanToResult(tester);
+  testWidgets(
+    'Toss: shutter -> Result -> Toss -> I dropped it off -> Scan is ready '
+    'for a second scan',
+    (tester) async {
+      final rig = _Rig(batteryScan);
+      await _pump(tester, rig);
+      await _scanToResult(tester);
 
-    await tester.tap(find.byKey(const ValueKey('result-block')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Mark done'));
-    await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('result-block')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('I dropped it off'));
+      await tester.pumpAndSettle();
 
-    expect(rig.logged, [(Tier.toss, 'battery_lithium')]);
-    await _expectScanReady(tester, rig, identifiesSoFar: 1);
-  });
+      expect(rig.logged, [(Tier.toss, 'battery_lithium')]);
+      await _expectScanReady(tester, rig, identifiesSoFar: 1);
+    },
+  );
 
-  testWidgets('Toss trash-bound: Got it also leaves Scan ready', (tester) async {
-    final rig = _Rig(const ScanResult(
-      itemName: 'AA battery',
-      kind: ItemKind.object,
-      categoryId: 'battery_alkaline',
-      confidence: 0.9,
-      condition: Condition.poor,
-      daysLeft: null,
-      reusable: false,
-    ));
+  testWidgets('Toss trash-bound: Got it also leaves Scan ready', (
+    tester,
+  ) async {
+    final rig = _Rig(
+      const ScanResult(
+        itemName: 'AA battery',
+        kind: ItemKind.object,
+        categoryId: 'battery_alkaline',
+        confidence: 0.9,
+        condition: Condition.poor,
+        daysLeft: null,
+        reusable: false,
+      ),
+    );
     await _pump(tester, rig);
     await _scanToResult(tester);
 
@@ -179,7 +192,7 @@ void main() {
     await _pump(tester, rig);
     await _scanToResult(tester);
 
-    await tester.tap(find.byTooltip('Back'));
+    await tester.tap(find.byType(PebbleBackButton));
     await tester.pumpAndSettle();
 
     await _expectScanReady(tester, rig, identifiesSoFar: 1);
@@ -193,12 +206,11 @@ void main() {
 
     await tester.tap(find.byKey(ScanScreen.shutterKey));
     await tester.pump(const Duration(milliseconds: 50));
-    expect(find.text('Identifying…'), findsOneWidget);
+    expect(find.text('Taking a look…'), findsOneWidget);
 
     // Leave for the Impact tab while identify is in flight, then the answer
     // arrives while Scan is hidden.
-    final nav = find.byType(NavigationBar);
-    await tester.tap(find.descendant(of: nav, matching: find.text('Impact')));
+    await tester.tap(find.byKey(AppShell.impactTabKey));
     await tester.pump(const Duration(milliseconds: 500));
     slow.completer.complete(const ScanOutcome.success(batteryScan));
     await tester.pump(const Duration(milliseconds: 500));
@@ -207,11 +219,10 @@ void main() {
     expect(find.byKey(const ValueKey('result-block')), findsNothing);
 
     // Back on Scan: clean, not stuck.
-    await tester.tap(find.descendant(of: nav, matching: find.text('Scan')));
+    await tester.tap(find.byKey(AppShell.scanTabKey));
     await tester.pumpAndSettle();
-    expect(find.text('Identifying…'), findsNothing);
+    expect(find.text('Taking a look…'), findsNothing);
     expect(find.byType(Image), findsNothing);
-    expect(find.text("Point at something you're about to throw out"),
-        findsOneWidget);
+    expect(find.text('What are you about to throw out?'), findsOneWidget);
   });
 }

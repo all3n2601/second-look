@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'app.dart';
 import 'bootstrap.dart';
+import 'providers.dart';
 import 'features/about/about.dart';
 
 const _supabaseUrl = String.fromEnvironment('SUPABASE_URL');
@@ -14,5 +15,11 @@ Future<void> main() async {
   await lockPortrait();
   registerFontLicenses(rootBundle);
   await initSupabaseSafely(_supabaseUrl, _supabaseAnonKey);
-  runApp(const ProviderScope(child: SecondLookApp()));
+  final settings = await loadInitialSettings();
+  runApp(
+    ProviderScope(
+      overrides: [initialSettingsProvider.overrideWithValue(settings)],
+      child: const SecondLookApp(),
+    ),
+  );
 }

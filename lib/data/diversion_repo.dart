@@ -56,17 +56,20 @@ abstract class DiversionRepo {
   Future<void> log({required Tier tier, required DisposalRule rule});
 
   Future<DiversionSummary> summary();
+
+  /// Deletes every local diversion row. The Supabase mirror is anonymous and
+  /// keyed by a random device id, and is not touched.
+  Future<void> clearAll();
 }
 
 /// One row sent to the Supabase `diversions` table.
-typedef DiversionMirror =
-    Future<void> Function({
-      required String deviceId,
-      required Tier tier,
-      required String categoryId,
-      required double kg,
-      required double co2eKg,
-    });
+typedef DiversionMirror = Future<void> Function({
+  required String deviceId,
+  required Tier tier,
+  required String categoryId,
+  required double kg,
+  required double co2eKg,
+});
 
 /// Inserts into the Supabase `diversions` table. Throws when Supabase is not
 /// initialised or unreachable; [DiversionRepo] swallows that.
@@ -125,6 +128,9 @@ class InMemoryDiversionRepo implements DiversionRepo {
   Future<void> log({required Tier tier, required DisposalRule rule}) async {
     logged.add((tier: tier, rule: rule));
   }
+
+  @override
+  Future<void> clearAll() async => logged.clear();
 
   @override
   Future<DiversionSummary> summary() async {
@@ -230,6 +236,12 @@ class SqfliteDiversionRepo implements DiversionRepo {
       categoryId: rule.id,
       impact: impact,
     );
+  }
+
+  @override
+  Future<void> clearAll() async {
+    final db = await _database;
+    await db.delete(_table);
   }
 
   @override

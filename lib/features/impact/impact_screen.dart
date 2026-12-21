@@ -5,17 +5,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/models.dart';
+import '../../core/units.dart';
 import '../../data/diversion_repo.dart';
+import '../../data/settings_repo.dart';
 import '../../providers.dart';
-import '../about/about.dart';
+import '../../theme/motion.dart';
 import '../../theme/tokens.dart';
-import '../../widgets/stamp_badge.dart';
-
-/// Most stamps drawn on the sheet; the rest are summarised as "+N more".
-const int kMaxStamps = 60;
-
-/// Narrowest a tier segment of the bar gets, so a small count stays legible.
-const double _minSegmentWidth = 56;
+import '../../widgets/widgets.dart';
+import '../about/about.dart';
 
 /// The success-metric line, or null when no hazardous item went to a drop-off.
 ///
@@ -49,22 +46,43 @@ String formatKg(double kg) {
 String formatCo2e(double kg) {
   if (kg > 0 && kg < 0.1) return _tiny(kg);
   final oneDecimal = double.parse(kg.toStringAsFixed(1));
-  return oneDecimal >= 10 ? kg.round().toString() : oneDecimal.toStringAsFixed(1);
+  return oneDecimal >= 10
+      ? kg.round().toString()
+      : oneDecimal.toStringAsFixed(1);
+}
+
+/// A weight in the user's unit. [formatWeight] rounds to one decimal, which
+/// would show a small non-zero amount as "0.0", so values under 0.1 keep two
+/// decimals (or read "<0.01") like [formatKg].
+String formatImpactWeight(double kg, DistanceUnit units) {
+  final unit = units == DistanceUnit.imperial ? 'lb' : 'kg';
+  final shown = units == DistanceUnit.imperial ? kg * 2.2046226218 : kg;
+  if (shown > 0 && shown < 0.1) return '${_tiny(shown)} $unit';
+  return formatWeight(kg, units);
 }
 
 String _tierLabel(Tier t) => switch (t) {
-  Tier.use => 'Use',
-  Tier.give => 'Give',
-  Tier.toss => 'Toss',
+  Tier.use => 'Used',
+  Tier.give => 'Given',
+  Tier.toss => 'Tossed right',
 };
 
-String _semanticSummary(DiversionSummary s) {
+String _tierEmoji(Tier t) => switch (t) {
+  Tier.use => '🥗',
+  Tier.give => '🎁',
+  Tier.toss => '♻️',
+};
+
+String headlineFor(int total) =>
+    'You kept $total ${total == 1 ? 'thing' : 'things'} out of the trash';
+
+String _semanticSummary(DiversionSummary s, DistanceUnit units, bool showCo2) {
   final metric = impactMetricLine(s);
   return 'Impact. ${s.total} items diverted: '
-      '${s.itemsByTier[Tier.use]} use, ${s.itemsByTier[Tier.give]} give, '
-      '${s.itemsByTier[Tier.toss]} toss. '
-      '${formatKg(s.kg)} kilograms kept out of the trash. '
-      '${formatCo2e(s.co2eKg)} kilograms of CO2e avoided, an estimate.'
+      '${s.itemsByTier[Tier.use]} used, ${s.itemsByTier[Tier.give]} given, '
+      '${s.itemsByTier[Tier.toss]} tossed right. '
+      '${formatImpactWeight(s.kg, units)} kept out of the trash. '
+      '${showCo2 ? '${formatImpactWeight(s.co2eKg, units)} of CO2e avoided, an estimate.' : ''}'
       '${metric == null ? '' : ' $metric.'}';
 }
 
@@ -74,33 +92,60 @@ class ImpactScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final summary = ref.watch(diversionSummaryProvider);
-    return Scaffold(
-      body: SafeArea(
-        child: Column(
-          children: [
-            Align(
-              alignment: Alignment.centerRight,
-              child: IconButton(
-                key: const ValueKey('about-button'),
-                tooltip: 'About, licenses and map credits',
-                icon: const Icon(Icons.info_outline),
-                color: Tokens.ink2,
-                onPressed: () => showAbout(context),
-              ),
-            ),
-            Expanded(
-              child: summary.when(
-                // Keep showing the old numbers while a refresh is in flight.
-                skipLoadingOnReload: true,
-                loading: () => const Center(child: CircularProgressIndicator()),
-                error: (_, _) => _ErrorView(
-                  onRetry: () => ref.invalidate(diversionSummaryProvider),
-                ),
-                data: (s) => s.total == 0 ? const _EmptyView() : _FilledView(s),
-              ),
-            ),
-          ],
+    final units = ref.watch(settingsProvider.select((s) => s.units));
+    final showCo2 = ref.watch(settingsProvider.select((s) => s.showCo2));
+    return PebbleScaffold(
+      scroll: false,
+      padding: EdgeInsets.zero,
+      actions: [
+        PebbleIconButton(
+          key: const ValueKey('about-button'),
+          icon: Icons.info_outline_rounded,
+          semanticLabel: 'About, licences and map credits',
+          onPressed: () => showAbout(context),
         ),
+        const PebbleGearButton(),
+      ],
+      body: summary.when(
+        // Keep showing the old numbers while a refresh is in flight.
+        skipLoadingOnReload: true,
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (_, _) =>
+            _ErrorView(onRetry: () => ref.invalidate(diversionSummaryProvider)),
+        data: (s) => s.total == 0
+            ? const _EmptyView()
+            : _FilledView(s, units: units, showCo2: showCo2),
+      ),
+    );
+  }
+}
+
+/// Scrolling page body that clears the floating tab bar.
+class _Page extends StatelessWidget {
+  const _Page({required this.children, this.center = false});
+
+  final List<Widget> children;
+  final bool center;
+
+  @override
+  Widget build(BuildContext context) {
+    final bottom = 28 + MediaQuery.paddingOf(context).bottom;
+    final column = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: children,
+    );
+    return LayoutBuilder(
+      builder: (context, box) => SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(Tokens.pagePad, 8, Tokens.pagePad, bottom),
+        child: center
+            ? ConstrainedBox(
+                constraints: BoxConstraints(
+                  minHeight: math.max(0, box.maxHeight - 8 - bottom),
+                ),
+                child: Center(child: column),
+              )
+            : column,
       ),
     );
   }
@@ -113,29 +158,75 @@ class _ErrorView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 28),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              "Couldn't load your impact",
-              style: theme.textTheme.titleMedium,
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 12),
-            FilledButton(
-              style: FilledButton.styleFrom(minimumSize: const Size(64, 48)),
-              onPressed: onRetry,
-              child: const Text('Try again'),
-            ),
-          ],
+    return _Page(
+      center: true,
+      children: [
+        const Center(
+          child: Medallion(
+            emoji: '😕',
+            size: 88,
+            tint: Tokens.errorTint,
+            shadowColor: Tokens.error,
+          ),
         ),
-      ),
+        const SizedBox(height: 22),
+        const _Title("Couldn't load your impact"),
+        const SizedBox(height: 6),
+        const _Lead('Check that the app has room to save, then try again.'),
+        const SizedBox(height: 22),
+        Center(
+          child: PebbleButton(
+            label: 'Try again',
+            expand: false,
+            style: PebbleButtonStyle.tonal,
+            onPressed: onRetry,
+          ),
+        ),
+      ],
     );
   }
+}
+
+class _Title extends StatelessWidget {
+  const _Title(this.text, {this.size = 27});
+
+  final String text;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    header: true,
+    child: Text(
+      text,
+      textAlign: TextAlign.center,
+      style: TextStyle(
+        fontFamily: Tokens.fontFamily,
+        fontWeight: FontWeight.w900,
+        fontSize: size,
+        height: 1.15,
+        color: Tokens.ink,
+      ),
+    ),
+  );
+}
+
+class _Lead extends StatelessWidget {
+  const _Lead(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Text(
+    text,
+    textAlign: TextAlign.center,
+    style: const TextStyle(
+      fontFamily: Tokens.fontFamily,
+      fontWeight: FontWeight.w700,
+      fontSize: 16,
+      height: 1.4,
+      color: Tokens.muted,
+    ),
+  );
 }
 
 class _EmptyView extends StatelessWidget {
@@ -143,232 +234,275 @@ class _EmptyView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Center(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 16),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.insights_outlined, size: 48, color: Tokens.ink2),
-            const SizedBox(height: 12),
-            Text(
-              'Nothing yet',
-              style: theme.textTheme.headlineSmall,
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 6),
-            Text(
-              "Scan something you're about to throw out.",
-              style: theme.textTheme.bodyMedium,
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 16),
-            FilledButton(
-              style: FilledButton.styleFrom(minimumSize: const Size(64, 48)),
-              onPressed: () => context.go('/scan'),
-              child: const Text('Scan item'),
-            ),
+    return _Page(
+      center: true,
+      children: [
+        const Center(
+          child: Medallion(
+            key: ValueKey('impact-empty'),
+            emoji: '🌱',
+            size: 120,
+            tint: Tokens.useTint,
+            shadowColor: Tokens.use,
+          ),
+        ),
+        const SizedBox(height: 28),
+        const _Title('Nothing here yet', size: 30),
+        const SizedBox(height: 8),
+        const _Lead(
+          "Scan something you're about to throw out. We'll tell you the best "
+          'thing to do with it, and your impact grows here.',
+        ),
+        const SizedBox(height: 28),
+        PebbleButton(
+          label: 'Scan something',
+          icon: Icons.photo_camera_rounded,
+          onPressed: () => context.go('/scan'),
+        ),
+      ],
+    );
+  }
+}
+
+class _FilledView extends StatelessWidget {
+  const _FilledView(this.summary, {required this.units, required this.showCo2});
+
+  final DiversionSummary summary;
+  final DistanceUnit units;
+  final bool showCo2;
+
+  @override
+  Widget build(BuildContext context) {
+    final metric = impactMetricLine(summary);
+    final showMeter =
+        metric != null &&
+        summary.hazardousScanned >= summary.hazardousSentToDropOff;
+    return _Page(
+      children: [
+        Semantics(
+          container: true,
+          label: _semanticSummary(summary, units, showCo2),
+          excludeSemantics: true,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                headlineFor(summary.total),
+                key: const ValueKey('impact-headline'),
+                style: const TextStyle(
+                  fontFamily: Tokens.fontFamily,
+                  fontWeight: FontWeight.w900,
+                  fontSize: 30,
+                  height: 1.12,
+                  color: Tokens.ink,
+                ),
+              ),
+              const SizedBox(height: 18),
+              _RingCard(summary),
+              const SizedBox(height: 14),
+              IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (final t in Tier.values) ...[
+                      if (t != Tier.values.first) const SizedBox(width: 10),
+                      Expanded(
+                        child: _TierTile(
+                          tier: t,
+                          count: summary.itemsByTier[t] ?? 0,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(height: 14),
+              _WeightCard(summary, units: units, showCo2: showCo2),
+              if (metric != null) ...[
+                const SizedBox(height: 14),
+                _HazardCard(
+                  metric: metric,
+                  fraction: showMeter
+                      ? summary.hazardousSentToDropOff /
+                            summary.hazardousScanned
+                      : null,
+                ),
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// The total, counting up once, inside a ring in the three tier colours.
+class _RingCard extends StatelessWidget {
+  const _RingCard(this.summary);
+
+  final DiversionSummary summary;
+
+  @override
+  Widget build(BuildContext context) {
+    return PebbleCard(
+      radius: Tokens.rHero,
+      padding: const EdgeInsets.symmetric(vertical: 26, horizontal: 16),
+      child: Center(
+        child: PebbleRing(
+          segments: [
+            for (final t in Tier.values)
+              PebbleRingSegment(
+                (summary.itemsByTier[t] ?? 0).toDouble(),
+                Tokens.tierColor(t),
+              ),
           ],
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _TotalCount(summary.total),
+              Text(
+                summary.total == 1 ? 'thing' : 'things',
+                style: const TextStyle(
+                  fontFamily: Tokens.fontFamily,
+                  fontWeight: FontWeight.w800,
+                  fontSize: 15,
+                  height: 1.2,
+                  color: Tokens.muted,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
 }
 
-class _FilledView extends StatelessWidget {
-  const _FilledView(this.summary);
+/// A count-up like [AnimatedCount] but rendering a keyed [Text], so the total
+/// can be found (and read) by `impact-total`.
+class _TotalCount extends StatelessWidget {
+  const _TotalCount(this.value);
 
-  final DiversionSummary summary;
+  final int value;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final metric = impactMetricLine(summary);
-    final showMeter =
-        metric != null &&
-        summary.hazardousScanned >= summary.hazardousSentToDropOff;
-    return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Semantics(
-            container: true,
-            label: _semanticSummary(summary),
-            excludeSemantics: true,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerLeft,
-                    child: Text(
-                      '${summary.total}',
-                      key: const ValueKey('impact-total'),
-                      style: const TextStyle(
-                        fontFamily: Tokens.displayFont,
-                        fontSize: 104,
-                        fontWeight: FontWeight.w900,
-                        fontVariations: [FontVariation('wght', 900)],
-                        height: 0.85,
-                        letterSpacing: 1,
-                        color: Tokens.ink,
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Text('items diverted', style: theme.textTheme.titleSmall),
-                const SizedBox(height: 12),
-                _TierBar(summary.itemsByTier),
-                const SizedBox(height: 12),
-                IntrinsicHeight(
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Expanded(
-                        child: _StatTile(
-                          key: const ValueKey('impact-kg'),
-                          value: '${formatKg(summary.kg)} kg',
-                          label: 'kept out of the trash',
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: _StatTile(
-                          key: const ValueKey('impact-co2e'),
-                          value: '${formatCo2e(summary.co2eKg)} kg',
-                          label: 'CO₂e avoided (estimate)',
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                if (metric != null) ...[
-                  const SizedBox(height: 12),
-                  Text(
-                    metric,
-                    key: const ValueKey('impact-metric'),
-                    style: theme.textTheme.titleSmall,
-                  ),
-                  if (showMeter) ...[
-                    const SizedBox(height: 8),
-                    _Meter(
-                      fraction:
-                          summary.hazardousSentToDropOff /
-                          summary.hazardousScanned,
-                    ),
-                  ],
-                ],
-              ],
-            ),
+    final d = motionDuration(context, const Duration(milliseconds: 800));
+    return TweenAnimationBuilder<double>(
+      tween: Tween(
+        begin: d == Duration.zero ? value.toDouble() : 0,
+        end: value.toDouble(),
+      ),
+      duration: d,
+      curve: Curves.easeOutCubic,
+      builder: (context, v, _) => FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(
+          '${v.round()}',
+          key: const ValueKey('impact-total'),
+          style: const TextStyle(
+            fontFamily: Tokens.fontFamily,
+            fontWeight: FontWeight.w900,
+            fontSize: 64,
+            height: 1,
+            color: Tokens.ink,
           ),
-          const SizedBox(height: 12),
-          _StampSheet(summary.history),
-        ],
+        ),
       ),
     );
   }
 }
 
-class _TierBar extends StatelessWidget {
-  const _TierBar(this.counts);
-
-  final Map<Tier, int> counts;
-
-  @override
-  Widget build(BuildContext context) {
-    // Zero tiers are hidden; the rest share the width in proportion to their
-    // counts, each guaranteed a minimum so small counts stay visible.
-    final shown = [
-      for (final t in Tier.values)
-        if ((counts[t] ?? 0) > 0) t,
-    ];
-    final total = shown.fold<int>(0, (a, t) => a + counts[t]!);
-    const gap = 4.0;
-    // Grows with the text scale so larger text does not overflow the segments.
-    final height = math.max(58.0, MediaQuery.textScalerOf(context).scale(58));
-    return SizedBox(
-      height: height,
-      child: LayoutBuilder(
-        builder: (context, box) {
-          final free = math.max(
-            0.0,
-            box.maxWidth -
-                (shown.length - 1) * gap -
-                shown.length * _minSegmentWidth,
-          );
-          return Row(
-            key: const ValueKey('impact-tierbar'),
-            children: [
-              for (var i = 0; i < shown.length; i++) ...[
-                if (i > 0) const SizedBox(width: gap),
-                SizedBox(
-                  key: ValueKey('tier-${shown[i].name}'),
-                  width: _minSegmentWidth + free * counts[shown[i]]! / total,
-                  child: _Segment(tier: shown[i], count: counts[shown[i]]!),
-                ),
-              ],
-            ],
-          );
-        },
-      ),
-    );
-  }
-}
-
-class _Segment extends StatelessWidget {
-  const _Segment({required this.tier, required this.count});
+class _TierTile extends StatelessWidget {
+  const _TierTile({required this.tier, required this.count});
 
   final Tier tier;
   final int count;
 
   @override
   Widget build(BuildContext context) {
-    final fg = Tokens.onTier(tier);
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: Tokens.tierColor(tier),
-        borderRadius: BorderRadius.circular(4),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text(
-              _tierLabel(tier),
-              maxLines: 1,
-              overflow: TextOverflow.clip,
+    final ink = Tokens.tierInk(tier);
+    return PebbleCard(
+      key: ValueKey('tier-${tier.name}'),
+      color: Tokens.tierTint(tier),
+      radius: Tokens.rCard,
+      shadow: false,
+      padding: const EdgeInsets.fromLTRB(12, 12, 8, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(
+            _tierEmoji(tier),
+            style: const TextStyle(fontSize: 22, height: 1.1),
+          ),
+          const SizedBox(height: 6),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: AnimatedCount(
+              value: count,
               style: TextStyle(
-                fontFamily: Tokens.bodyFont,
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                height: 1.1,
-                color: fg,
+                fontFamily: Tokens.fontFamily,
+                fontWeight: FontWeight.w900,
+                fontSize: 32,
+                height: 1,
+                color: ink,
               ),
             ),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  '$count',
-                  style: TextStyle(
-                    fontFamily: Tokens.displayFont,
-                    fontSize: 26,
-                    fontWeight: FontWeight.w900,
-                    fontVariations: const [FontVariation('wght', 900)],
-                    height: 1,
-                    color: fg,
-                  ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            _tierLabel(tier),
+            style: TextStyle(
+              fontFamily: Tokens.fontFamily,
+              fontWeight: FontWeight.w800,
+              fontSize: 13.5,
+              height: 1.2,
+              color: ink,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _WeightCard extends StatelessWidget {
+  const _WeightCard(this.summary, {required this.units, required this.showCo2});
+
+  final DiversionSummary summary;
+  final DistanceUnit units;
+  final bool showCo2;
+
+  @override
+  Widget build(BuildContext context) {
+    return PebbleCard(
+      radius: Tokens.rCardLg,
+      padding: const EdgeInsets.fromLTRB(18, 18, 14, 18),
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: _Stat(
+                key: const ValueKey('impact-kg'),
+                emoji: '⚖️',
+                value: formatImpactWeight(summary.kg, units),
+                label: 'kept out of the trash',
+              ),
+            ),
+            if (showCo2) ...[
+              const SizedBox(width: 12),
+              Expanded(
+                child: _Stat(
+                  key: const ValueKey('impact-co2e'),
+                  emoji: '🌍',
+                  value: formatImpactWeight(summary.co2eKg, units),
+                  label: 'CO₂ saved (rough estimate)',
                 ),
               ),
-            ),
+            ],
           ],
         ),
       ),
@@ -376,108 +510,109 @@ class _Segment extends StatelessWidget {
   }
 }
 
-class _StatTile extends StatelessWidget {
-  const _StatTile({super.key, required this.value, required this.label});
+class _Stat extends StatelessWidget {
+  const _Stat({
+    super.key,
+    required this.emoji,
+    required this.value,
+    required this.label,
+  });
 
+  final String emoji;
   final String value;
   final String label;
 
   @override
   Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: Tokens.card,
-        borderRadius: BorderRadius.circular(4),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerLeft,
-              child: Text(
-                value,
-                maxLines: 1,
-                style: const TextStyle(
-                  fontFamily: Tokens.displayFont,
-                  fontSize: 34,
-                  fontWeight: FontWeight.w900,
-                  fontVariations: [FontVariation('wght', 900)],
-                  height: 1,
-                  color: Tokens.ink,
-                ),
-              ),
-            ),
-            const SizedBox(height: 2),
-            Text(label, style: Theme.of(context).textTheme.bodySmall),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _Meter extends StatelessWidget {
-  const _Meter({required this.fraction});
-
-  final double fraction;
-
-  @override
-  Widget build(BuildContext context) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(5),
-      child: SizedBox(
-        key: const ValueKey('impact-meter'),
-        height: 10,
-        child: ColoredBox(
-          color: Tokens.paper2,
-          child: Align(
-            alignment: Alignment.centerLeft,
-            child: FractionallySizedBox(
-              widthFactor: fraction.clamp(0.0, 1.0),
-              heightFactor: 1,
-              child: const ColoredBox(color: Tokens.toss),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(emoji, style: const TextStyle(fontSize: 20, height: 1.1)),
+        const SizedBox(height: 6),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(
+            value,
+            maxLines: 1,
+            style: const TextStyle(
+              fontFamily: Tokens.fontFamily,
+              fontWeight: FontWeight.w900,
+              fontSize: 30,
+              height: 1.1,
+              color: Tokens.ink,
             ),
           ),
         ),
-      ),
+        const SizedBox(height: 2),
+        Text(
+          label,
+          style: const TextStyle(
+            fontFamily: Tokens.fontFamily,
+            fontWeight: FontWeight.w700,
+            fontSize: 13.5,
+            height: 1.3,
+            color: Tokens.muted,
+          ),
+        ),
+      ],
     );
   }
 }
 
-/// One small stamp per diverted item, oldest first so the newest lands last.
-/// Past [kMaxStamps] only the newest are drawn, with a "+N more" note.
-class _StampSheet extends StatelessWidget {
-  const _StampSheet(this.history);
+/// The hazardous success metric: calm, no celebration.
+class _HazardCard extends StatelessWidget {
+  const _HazardCard({required this.metric, required this.fraction});
 
-  final List<Tier> history;
+  final String metric;
+
+  /// Null when the "of Y" form does not apply, so no bar is drawn.
+  final double? fraction;
 
   @override
   Widget build(BuildContext context) {
-    final hidden = math.max(0, history.length - kMaxStamps);
-    final visible = history.sublist(hidden);
-    // Purely decorative: the screen's semantic summary already counts items.
-    return ExcludeSemantics(
+    return PebbleCard(
+      radius: Tokens.rCardLg,
+      padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Wrap(
-            key: const ValueKey('impact-stamps'),
-            spacing: 6,
-            runSpacing: 8,
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              for (final tier in visible)
-                StampBadge(tier: tier, size: StampSize.tiny, animate: false),
+              const PebbleLeading(
+                emoji: '⚠️',
+                tint: Tokens.tossTint,
+                ink: Tokens.tossInk,
+                size: 40,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: Text(
+                    metric,
+                    key: const ValueKey('impact-metric'),
+                    style: const TextStyle(
+                      fontFamily: Tokens.fontFamily,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 15.5,
+                      height: 1.3,
+                      color: Tokens.ink,
+                    ),
+                  ),
+                ),
+              ),
             ],
           ),
-          if (hidden > 0) ...[
-            const SizedBox(height: 8),
-            Text(
-              '+$hidden more',
-              key: const ValueKey('impact-stamps-more'),
-              style: Theme.of(context).textTheme.bodySmall,
+          if (fraction != null) ...[
+            const SizedBox(height: 14),
+            PebbleProgressBar(
+              key: const ValueKey('impact-meter'),
+              value: fraction!,
+              color: Tokens.toss,
+              trackColor: Tokens.tossTint,
+              height: 8,
             ),
           ],
         ],

@@ -6,6 +6,8 @@
     {
       "id": "battery_alkaline",
       "name": "Alkaline batteries (AAA, AA, C, D, 9V)",
+      "emoji": "🔋",
+      "headline": "Alkaline batteries can go in your regular trash.",
       "kind": "object",
       "hazard": "Not hazardous. Standard single-use alkaline batteries are not accepted at Boston hazardous waste events.",
       "guidance": "Boston Public Works says standard alkaline batteries (AAA, AA, C, D and 9V) are not hazardous and asks residents to place them in their regular trash. They are not accepted at Zero Waste Day. MassDEP and EPA treat other battery chemistries differently, so do not mix lithium, button-cell or rechargeable batteries into this bin. EPA adds that in most communities alkaline and zinc-carbon batteries can safely go in household trash, though sending them to a battery recycler is preferred where that is easy.",
@@ -19,6 +21,8 @@
     {
       "id": "battery_lithium",
       "name": "Lithium and rechargeable batteries (Li-ion, NiCd, lithium primary, button cell)",
+      "emoji": "⚡",
+      "headline": "Not in trash or recycling. Take it to a battery drop-off.",
       "kind": "hazardous",
       "hazard": "Fire risk. Lithium batteries can ignite when crushed in trash trucks and sorting facilities; heavy metals in NiCd and button cells.",
       "guidance": "Do not put these in trash or recycling. MassDEP says lithium-ion and nickel-cadmium batteries (often labeled Li-ion or NiCd, found in phones, battery packs, e-bikes and toys) can cause fires when compressed in the trash: tape both ends of the battery and take it to a battery collection point. If a battery is bulging, leaking or recalled, put it in a plastic bag so it cannot touch metal and dispose of it right away. In Boston, rechargeable lithium-ion, NiCd, lithium primary and button/coin batteries are accepted at Zero Waste Day drop-offs (Boston residents only, photo ID, utility bill or lease required).",
@@ -31,6 +35,8 @@
     {
       "id": "battery_lead_acid",
       "name": "Lead-acid batteries (car, motorcycle, UPS)",
+      "emoji": "🚗",
+      "headline": "Never in trash or recycling. Return it to a retailer.",
       "kind": "hazardous",
       "hazard": "Contains lead and sulfuric acid. Banned from disposal in Massachusetts.",
       "guidance": "Lead-acid batteries are on the MassDEP list of materials banned from disposal or transfer for disposal in Massachusetts, so they can never go in trash or recycling bins. EPA says to return them to a battery retailer or a household hazardous waste collection program. Boston's Zero Waste Day accepts car batteries in its car-related materials group (Boston residents only; photo ID, utility bill or lease required).",
@@ -44,6 +50,8 @@
     {
       "id": "ewaste_small",
       "name": "Small electronics (phones, tablets, keyboards, printers, power supplies)",
+      "emoji": "📱",
+      "headline": "Drop it off as electronics. Wipe your data first.",
       "kind": "object",
       "hazard": "Contains batteries and circuit boards; some units contain lithium cells. Phones, tablets and computers hold personal data.",
       "guidance": "Boston Zero Waste Day accepts cell phones, computers, tablets, keyboards, printers, microwaves, power supplies and VCR/DVD players (electronics are handled by Good Point Recycling). Monitors and TVs can also be collected curbside by scheduling online. Zero Waste Day is for Boston residents only (photo ID, utility bill or lease) and Boston reserves the right to reject materials that do not meet its regulations. Boston's Zero Waste Directory lists retailers that take items for recycling. Remove personal data before dropping off a phone, tablet or computer.",
@@ -56,6 +64,8 @@
     {
       "id": "ewaste_charger_cable",
       "name": "Chargers, cords and cables",
+      "emoji": "🔌",
+      "headline": "Cords and chargers go to an electronics drop-off.",
       "kind": "object",
       "hazard": "Mixed plastic and copper wire; not hazardous but recoverable as e-waste.",
       "guidance": "Boston Zero Waste Day lists \"cords, chargers, wires\" among the accepted electronics (handled by Good Point Recycling), with no separate preparation instructions given. Zero Waste Day is for Boston residents only (photo ID, utility bill or lease). Boston's Zero Waste Directory lists retail locations that accept electronics for recycling.",
@@ -68,6 +78,8 @@
     {
       "id": "bulb_cfl",
       "name": "CFL and fluorescent bulbs and tubes",
+      "emoji": "💡",
+      "headline": "Never in trash or recycling. Drop it off whole.",
       "kind": "hazardous",
       "hazard": "Contains mercury. All mercury-containing lamps are prohibited from the Massachusetts waste stream by the Mercury Management Act.",
       "guidance": "Never put fluorescent bulbs or CFLs in trash or recycling bins. MassDEP's mercury page lists fluorescent light bulbs among items that have drop-off locations (retailers, transfer stations, health departments). Boston Zero Waste Day accepts fluorescent bulbs of all sizes, but they must be intact: Boston will not accept cracked items. Zero Waste Day is for Boston residents only (photo ID, utility bill or lease). EPA notes a CFL holds about 4 mg of mercury and that many hardware retailers offer in-store recycling; check with the store first because some take CFLs but not 4-foot tubes.",
@@ -80,6 +92,8 @@
     {
       "id": "bulb_led",
       "name": "LED and incandescent bulbs",
+      "emoji": "🔆",
+      "headline": "LED and incandescent bulbs can go in the trash.",
       "kind": "object",
       "hazard": "No mercury. Not covered by the mercury lamp ban.",
       "guidance": "LED and incandescent bulbs contain no mercury. The Franklin County (Massachusetts) Solid Waste District says they \"may be disposed of in the trash. They are not recyclable.\" MassDEP's Recycle Smart site says never to put any light bulb in the recycling bin. Wrap a broken bulb before bagging it. Do not confuse these with fluorescent or CFL bulbs, which cannot go in the trash. This source is a Massachusetts district rather than a Boston page; Boston's own pages list fluorescent bulbs for hazardous drop-off but do not list LEDs.",
@@ -93,6 +107,8 @@
     {
       "id": "paint_latex",
       "name": "Latex, acrylic and water-based paint",
+      "emoji": "🎨",
+      "headline": "Let it dry out in the can, then put it out as trash.",
       "kind": "object",
       "hazard": "Not hazardous, but wet paint clogs and can break trash compaction equipment.",
       "guidance": "Boston says latex and acrylic paint are NOT hazardous: let the paint dry out in the can and put it out on trash day. MassDEP adds that paint must be entirely dry (can be flipped upside down with no leaks) before it goes in the normal trash; mixing in kitty litter or cardboard pieces speeds drying. Double-bag a leaking container and leave it partly open somewhere safe to dry. Latex paint is not accepted at Boston Zero Waste Day.",
@@ -106,6 +122,8 @@
     {
       "id": "paint_oil",
       "name": "Oil-based paint and solvents",
+      "emoji": "🪣",
+      "headline": "Oil-based paint goes to a hazardous waste drop-off.",
       "kind": "hazardous",
       "hazard": "Flammable and toxic. Boston says only oil-based paint must be brought to drop-off events.",
       "guidance": "Oil-based paint must go to a Boston Zero Waste Day (handled by Clean Harbors). Limits: 20 gallons total of paint, motor oil, gasoline and all chemicals, and containers must not exceed 5 gallons; labels must be readable. Boston residents only (photo ID, utility bill or lease); Boston reserves the right to reject materials that do not meet its regulations.",
@@ -118,6 +136,8 @@
     {
       "id": "vape_ecig",
       "name": "Vapes and e-cigarettes",
+      "emoji": "💨",
+      "headline": "Not in trash or recycling. Take it to a hazardous drop-off.",
       "kind": "hazardous",
       "hazard": "Lithium battery fire risk and toxic liquid nicotine.",
       "guidance": "EPA says do NOT put e-cigarettes in household trash or recycling (compactors can damage the lithium batteries and start fires) and DO take them to a household hazardous waste collection site, which is typically free for residents. EPA also warns that nicotine is toxic and can be absorbed through the skin. Boston's Zero Waste Day page does not list vapes by name; it accepts lithium and NiCd batteries and hazardous chemicals, so call 311 or check boston.gov/zero-waste-day before bringing one. Massachusetts-wide, MassDEP lists household hazardous waste facilities that accept items containing toxic chemicals; call ahead for what each accepts.",
@@ -131,6 +151,8 @@
     {
       "id": "sharps",
       "name": "Sharps, needles and syringes",
+      "emoji": "💉",
+      "headline": "Use a sharps container, then take it to a drop-off.",
       "kind": "hazardous",
       "hazard": "Injury and bloodborne-pathogen risk to sanitation workers. Illegal to put in Boston trash or recycling.",
       "guidance": "Boston Public Health Commission: put used syringes and other sharps in a sharps container (sold at major pharmacies and online) and take them to a drop-off site; do not clip, bend or recap needles, and keep containers away from children and pets. Used or unused sharps, including syringe medications such as EpiPens and GLP-1 pens, can be dropped off at no cost. Throwing syringes in the trash or recycling bin is against the law and can bring a fine. Drop-off sites include BPHC kiosks (outdoors, 24/7 unless noted) and health centers and pharmacies listed on the city's map; call ahead to confirm a site is accepting. A medical mail-back service is also an option. Note: MassDEP's household guide says sharps must be disposed of in strong plastic containers; Boston's rule is stricter and applies here. Found a needle on a public way? Call 311.",
@@ -144,6 +166,8 @@
     {
       "id": "textile",
       "name": "Clothing, shoes and household textiles",
+      "emoji": "👕",
+      "headline": "Clean, dry textiles go to a clothing drop box.",
       "kind": "object",
       "hazard": "Not hazardous. Textiles are banned from disposal in Massachusetts.",
       "guidance": "MassDEP: textiles (clothing, footwear, bedding, curtains, fabric, towels, scraps) have been banned from disposal in Massachusetts since November 1, 2022. Even worn, torn or stained items can be donated to a textile recycler if clean and dry. Boston Public Works accepts them at drop boxes (pink stickers), at Zero Waste Day, or through free curbside pickup, in a closed plastic bag. Not accepted: wet, moldy, dirty or bed-bug-infested items, mattresses, pillows and furniture; Boston says to put soiled, wet or moldy items in curbside trash.",
@@ -156,6 +180,8 @@
     {
       "id": "propane_cylinder",
       "name": "Propane cylinders",
+      "emoji": "🔥",
+      "headline": "Not in the trash, even empty. Return or drop it off.",
       "kind": "hazardous",
       "hazard": "Pressurized flammable gas. Compactors can puncture even an empty tank.",
       "guidance": "MassDEP: do not throw propane tanks in the trash; trash compressors can puncture or damage them and release flammable gas, even when empty. Contact the manufacturer or exchange provider (such as AmeriGas or Blue Rhino) or ask your municipality about scrap metal or hazardous waste collection. Boston Zero Waste Day accepts propane tanks, empty or full (car-related materials group); Boston residents only (photo ID, utility bill or lease).",
@@ -169,6 +195,8 @@
     {
       "id": "cooking_oil",
       "name": "Used cooking oil and grease",
+      "emoji": "🍳",
+      "headline": "Seal cooled oil and trash it. Never pour it down the drain.",
       "kind": "object",
       "hazard": "Not hazardous waste, but clogs drains and is not accepted in Boston compost bins.",
       "guidance": "Boston's curbside food waste program and Project Oscar bins both list cooking oil and grease as NOT accepted, and Boston Zero Waste Day does not list it. Boston's older 2021 trash guide lists liquid waste of more than a gallon, including cooking oil, as an item needing a special pickup (311). For household amounts, neighboring Cambridge Public Works says to pour cooled oil or grease into a container, seal it and discard it with regular trash (or recycle it), and never pour it down sink drains or toilets. Boston's pages do not list a household cooking-oil drop-off, so confirm with 311 for large quantities.",
@@ -181,6 +209,8 @@
     {
       "id": "medication",
       "name": "Unused medication (pills, liquids, inhalers, patches)",
+      "emoji": "💊",
+      "headline": "Take unused medication to a take-back kiosk.",
       "kind": "hazardous",
       "hazard": "Poisoning risk, misuse risk and water contamination if flushed.",
       "guidance": "Boston Public Health Commission: take medication to a take-back kiosk at a Boston Police district station, hospital or pharmacy; kiosks are free and accept prescription, over-the-counter, pet and sample medications, pills, capsules, inhalers, ointments, patches, vitamins and liquids in glass or leak-proof containers. Not accepted at kiosks: needles, sharps and syringes (see sharps), thermometers, bloody or infectious waste, and aerosol cans. Obscure identifying information on labels, follow any label disposal instructions, and do not flush unless the label says to. MassDEP's household guide also says unused pills may go in the trash only if first made unusable (add water or kitty litter, disguise the container), and never flushed; prefer a kiosk where one is nearby.",
@@ -194,6 +224,8 @@
     {
       "id": "small_appliance",
       "name": "Small appliances (toaster, microwave, coffee maker, blender)",
+      "emoji": "☕",
+      "headline": "Drop it off at Zero Waste Day, or ask about pickup.",
       "kind": "object",
       "hazard": "Not hazardous in most cases; metal and electronics are recoverable. Large appliances (white goods) are banned from disposal in Massachusetts.",
       "guidance": "Boston Zero Waste Day accepts microwaves and printers (electronics), and coffee makers, pots and pans and similar items in its textiles and small household items group; Boston residents only (photo ID, utility bill or lease). Boston's textile page also lists coffee makers, blenders and rice cookers for free curbside pickup (curbside only), and bulky items such as microwaves are not accepted there. For fridges, AC units and other special items Boston offers scheduled curbside collection. MassDEP lists ferrous and non-ferrous metals and white goods among materials banned from disposal.",
@@ -206,6 +238,8 @@
     {
       "id": "food_scraps",
       "name": "Food scraps",
+      "emoji": "🥬",
+      "headline": "Food scraps go in the compost, even meat and dairy.",
       "kind": "food",
       "hazard": "Not hazardous. Food in landfill produces methane.",
       "guidance": "Boston composts all food items, even meat, bones and dairy. Free curbside food waste collection is for buildings of six units or fewer; anyone can use a Project Oscar community compost bin. Also accepted: coffee grounds and filters, non-synthetic tea bags, clean napkins and paper towels, wax and parchment paper, houseplants and flowers, pet food, and tied-off ash. Not accepted: cooking oil and grease, plastic bags of any kind, produce stickers, recyclables including pizza boxes, pet waste, and compostable diapers or laundry lint. Line the bin with a paper bag or certified compostable bag, never plastic. Bins are locked at Project Oscar sites; close the lid and re-lock after use.",
@@ -218,6 +252,8 @@
     {
       "id": "food_packaged",
       "name": "Packaged food (past date or unwanted)",
+      "emoji": "🥡",
+      "headline": "Take the food out first, then compost it.",
       "kind": "food",
       "hazard": "Not hazardous. Packaging and food go in different streams.",
       "guidance": "Take the food out of its packaging first: Boston's compost programs accept all food items but not plastic bags of any kind, and recyclables are not accepted in the compost bin. Compost the food through curbside collection (buildings of six units or fewer) or a Project Oscar drop-off bin, then sort the empty packaging into trash or recycling as usual. Compostable serviceware is only accepted with a BPI, TUV, OK Compost or CMA certification.",
@@ -230,6 +266,8 @@
     {
       "id": "produce_fresh",
       "name": "Fresh fruit and vegetables (whole, cut or past their best)",
+      "emoji": "🍎",
+      "headline": "Fruit and vegetables go in the compost.",
       "kind": "food",
       "hazard": "Not hazardous. Food in landfill produces methane.",
       "guidance": "Boston composts all food items, so fruit and vegetables, whole or scraps, can go in curbside food waste collection or a Project Oscar bin. Peel off produce stickers first: Boston does not accept them. Plastic bags of any kind are not accepted either, so tip produce out of its bag. Not accepted in the compost: cooking oil and grease, recyclables, pet waste. Boston's curbside food waste collection is for buildings of six units or fewer; anyone can use a Project Oscar community bin. Line the bin with a paper or certified compostable bag, never plastic.",
@@ -242,6 +280,8 @@
     {
       "id": "bread_baked",
       "name": "Bread and baked goods",
+      "emoji": "🥖",
+      "headline": "Stale bread and baked goods go in the compost.",
       "kind": "food",
       "hazard": "Not hazardous. Food in landfill produces methane.",
       "guidance": "Boston composts all food items, so stale bread, bagels, pastries and other baked goods can go in curbside food waste collection or a Project Oscar bin. Take the bread out of its plastic bag first: plastic bags of any kind are not accepted, and neither are recyclables such as boxes and cartons. Boston's curbside food waste collection is for buildings of six units or fewer; anyone can use a Project Oscar community bin. Line the bin with a paper or certified compostable bag, never plastic.",
@@ -254,6 +294,8 @@
     {
       "id": "leftovers_cooked",
       "name": "Cooked leftovers and prepared meals",
+      "emoji": "🍝",
+      "headline": "Scrape leftovers into the compost.",
       "kind": "food",
       "hazard": "Not hazardous. Food in landfill produces methane.",
       "guidance": "Boston composts all food items, including cooked food. Scrape leftovers out of the container, bag or wrapper: plastic bags and recyclables are not accepted in the compost. Cooking oil and grease are not accepted either (see the used cooking oil category). Boston's curbside food waste collection is for buildings of six units or fewer; anyone can use a Project Oscar community bin. Line the bin with a paper or certified compostable bag, never plastic.",
@@ -266,6 +308,8 @@
     {
       "id": "dairy_products",
       "name": "Dairy (milk, yogurt, cheese, butter)",
+      "emoji": "🥛",
+      "headline": "Dairy goes in the compost. Keep the container out.",
       "kind": "food",
       "hazard": "Not hazardous. Food in landfill produces methane.",
       "guidance": "Boston composts all food items, even dairy. Empty the contents into the food waste bin and keep the tub, jug or carton out of it: recyclables are not accepted in Boston's compost. Rinse and sort an empty plastic jug or tub with plastic containers (see the plastic bottles and containers category). Boston's curbside food waste collection is for buildings of six units or fewer; anyone can use a Project Oscar community bin. Line the bin with a paper or certified compostable bag, never plastic.",
@@ -278,6 +322,8 @@
     {
       "id": "meat_fish",
       "name": "Meat, fish and bones",
+      "emoji": "🍗",
+      "headline": "Meat, fish and bones go in the compost.",
       "kind": "food",
       "hazard": "Not hazardous. Food in landfill produces methane.",
       "guidance": "Project Oscar says all food waste is accepted, including meat, bones, dairy and fish, and Boston's curbside food waste program says the same. Remove any plastic wrap, bag or tray: plastic bags and recyclables are not accepted in the compost. Boston's curbside food waste collection is for buildings of six units or fewer; anyone can use a Project Oscar community bin. Line the bin with a paper or certified compostable bag, never plastic.",
@@ -290,6 +336,8 @@
     {
       "id": "glass_container",
       "name": "Glass bottles and jars",
+      "emoji": "🫙",
+      "headline": "Empty, clean, dry glass goes in the blue bin.",
       "kind": "object",
       "hazard": "Not hazardous.",
       "guidance": "Boston's blue bin accepts glass bottles and jars when they are empty, clean and dry. Not accepted: Pyrex, ceramics and window glass. Boston says broken items belong in the trash and unbroken items should be donated. Do not bag recyclables; Recycle Smart MA asks you to put them in the bin loose.",
@@ -302,6 +350,8 @@
     {
       "id": "metal_can",
       "name": "Metal cans and clean foil (aluminum cans, food cans)",
+      "emoji": "🥫",
+      "headline": "Empty, clean, dry cans go in the blue bin.",
       "kind": "object",
       "hazard": "Not hazardous.",
       "guidance": "Boston's blue bin accepts metal cans and foil if they are empty, clean and dry; ball up clean foil. Recycle Smart MA says to empty and rinse cans and notes that beverage cans can also be redeemed for the 5 cent deposit. Propane tanks, batteries, sharps and chemicals never go in the bin.",
@@ -314,6 +364,8 @@
     {
       "id": "plastic_container",
       "name": "Plastic bottles, jugs, tubs and containers",
+      "emoji": "🥤",
+      "headline": "Empty, clean, dry plastic goes in the blue bin.",
       "kind": "object",
       "hazard": "Not hazardous.",
       "guidance": "Boston's blue bin accepts plastic drink bottles, milk jugs, yogurt cups, tubs and lids when empty, clean and dry. Boston says no black plastics. Recycle Smart MA says to empty the container and put the cap back on. Plastic bags and film do not go in the bin (see plastic bags and film), and Styrofoam food containers are not accepted.",
@@ -326,6 +378,8 @@
     {
       "id": "paper_cardboard",
       "name": "Paper and cardboard (boxes, cartons, mail, newspaper)",
+      "emoji": "📦",
+      "headline": "Clean, dry paper and cardboard go in the blue bin.",
       "kind": "object",
       "hazard": "Not hazardous.",
       "guidance": "Boston's blue bin accepts office paper, newspaper, paper bags, magazines and junk mail (clean and dry; staples and envelope windows are fine), and cardboard such as shipping boxes, cereal boxes and egg cartons. Flatten boxes, and keep Styrofoam and plastic out of them. Boston says no waxy coatings. Do not bag recyclables.",
@@ -338,6 +392,8 @@
     {
       "id": "pizza_box",
       "name": "Pizza boxes",
+      "emoji": "🍕",
+      "headline": "Remove the pizza. The box can go in recycling.",
       "kind": "object",
       "hazard": "Not hazardous.",
       "guidance": "Recycle Smart MA says pizza boxes are recyclable in Massachusetts: remove any leftover pizza and put the box in the recycling bin; typical amounts of grease and cheese do not harm paper mills. Boston's own blue-bin page does not mention pizza boxes, and Boston's compost programs (curbside and Project Oscar) do not accept them, so do not put the box in the food waste bin. Put the leftover food in the compost.",
@@ -350,6 +406,8 @@
     {
       "id": "plastic_film",
       "name": "Plastic bags and film (grocery bags, bread bags, wrap)",
+      "emoji": "🛍️",
+      "headline": "Not in the blue bin. Use a store drop-off or the trash.",
       "kind": "object",
       "hazard": "Not hazardous, but plastic film jams sorting equipment.",
       "guidance": "Boston says plastic bags do not belong in the blue bin, and Recycle Smart MA says plastic bags and wrap should go to a film plastic collection site (many supermarkets and retailers take them) or into the trash. Never bag your other recyclables in them. Plastic bags are also not accepted in Boston's compost bins.",
@@ -362,6 +420,8 @@
     {
       "id": "foam_packaging",
       "name": "Styrofoam and foam packaging",
+      "emoji": "🧊",
+      "headline": "Not in the blue bin. If you cannot reuse it, trash it.",
       "kind": "object",
       "hazard": "Not hazardous.",
       "guidance": "Boston says Styrofoam breaks into very small pieces that equipment cannot sort, so it is not accepted in the blue bin, and its recycling guide says no Styrofoam food containers or packaging. Remove it from cardboard boxes before you recycle the box. Boston's pages give no recycling or drop-off option for it, so if you cannot reuse it as packing, it goes in household trash.",
@@ -375,6 +435,8 @@
     {
       "id": "ceramic_dishware",
       "name": "Ceramic mugs, dishes and Pyrex",
+      "emoji": "🍽️",
+      "headline": "Not in the blue bin. Donate it if unbroken.",
       "kind": "object",
       "hazard": "Not hazardous.",
       "guidance": "Boston says no Pyrex, ceramics or window glass in the blue bin. The same line of Boston's recycling guide (its glass section) adds \"Broken items belong in the trash; donate unbroken items\"; the page does not name dishware, so treat that as the closest Boston guidance rather than a dishware-specific rule. Boston's free curbside textile pickup also takes dishes, plates, pots and pans, and Goodwill Massachusetts accepts cookware, dishes and mugs in good, usable condition.",
@@ -388,6 +450,8 @@
     {
       "id": "books",
       "name": "Books and textbooks",
+      "emoji": "📚",
+      "headline": "Donate books in clean, usable condition.",
       "kind": "object",
       "hazard": "Not hazardous.",
       "guidance": "Boston's blue-bin page does not list books. Boston's free curbside textile pickup accepts textbooks and books (curbside only, not the drop boxes), and Goodwill Massachusetts accepts books, records, CDs and DVDs in clean, usable condition. Boston's pickup does not take magazines.",
@@ -400,6 +464,8 @@
     {
       "id": "furniture",
       "name": "Furniture (chairs, desks, shelves)",
+      "emoji": "🪑",
+      "headline": "Put it out on trash day, or donate it.",
       "kind": "object",
       "hazard": "Not hazardous. Mattresses and large electronics have separate rules.",
       "guidance": "Boston says furniture can be put out with your normal curbside trash and recycling on your collection day. Goodwill Massachusetts accepts small home furnishings that one person can carry, but not large furniture, office or outdoor furniture or sofa beds. Mattresses, box springs, TVs and appliances follow different rules (see those categories).",
@@ -413,6 +479,8 @@
     {
       "id": "ewaste_large",
       "name": "Laptops, computer monitors and TVs",
+      "emoji": "💻",
+      "headline": "Drop off laptops, monitors and TVs. Wipe your data.",
       "kind": "object",
       "hazard": "Contains circuit boards and metals. Laptops hold personal data.",
       "guidance": "Boston Zero Waste Day accepts computers and computer monitors and TVs (Boston residents only; photo ID, utility bill or lease). For monitors and TVs, Boston also offers scheduled curbside collection through 311 (televisions and computer monitors must be scheduled). Goodwill Massachusetts takes desktop and laptop computers and monitors through Dell Reconnect but does not accept televisions. Wipe personal data before you hand over a laptop. Boston's Zero Waste Directory lists retailers that recycle electronics.",
@@ -426,6 +494,8 @@
     {
       "id": "ink_toner",
       "name": "Printer ink and toner cartridges",
+      "emoji": "🖨️",
+      "headline": "Drop cartridges off at a store, or mail them back.",
       "kind": "object",
       "hazard": "Not listed as hazardous by the sources used here.",
       "guidance": "HP says you can drop off its ink and toner cartridges (and Samsung toner) for free at retailers including Staples, Best Buy and Office Depot/OfficeMax, or mail them back with free shipping labels. HP accepts original HP cartridges only; other brands, refilled and remanufactured cartridges cannot be returned through its program. Goodwill Massachusetts also takes ink and toner cartridges, full or empty, through Dell Reconnect. Boston's pages do not list cartridges.",
@@ -438,6 +508,8 @@
     {
       "id": "aerosol_can",
       "name": "Aerosol cans (spray paint, deodorant, cleaner sprays)",
+      "emoji": "🧴",
+      "headline": "Not in the bin. Take it to a hazardous drop-off.",
       "kind": "hazardous",
       "hazard": "Pressurized, and the contents or propellant can be flammable or toxic.",
       "guidance": "Boston Zero Waste Day accepts aerosol cans in its hazardous chemicals group (limit of 20 gallons of paint, oil, gasoline and all chemicals, containers up to 5 gallons; Boston residents only with photo ID, utility bill or lease). Boston's blue-bin guide does not list aerosol cans, and Recycle Smart MA's bin guide says no chemicals in the bin, so the sources used here give no curbside option; call 311 if you are unsure about an empty can. Keep products in their original containers with the label on.",
@@ -451,6 +523,8 @@
     {
       "id": "chemical_household",
       "name": "Household chemicals (pesticides, pool chemicals, acids, floor-care products, polish)",
+      "emoji": "🧪",
+      "headline": "Keep it in its bottle. Take it to a drop-off.",
       "kind": "hazardous",
       "hazard": "Toxic, corrosive or flammable products; harmful if poured down a drain or put in trash.",
       "guidance": "Boston Zero Waste Day accepts household chemicals including acids, pesticides, pool chemicals, floor-care products, furniture polish and caulk, within a 20 gallon total limit and 5 gallon container limit; Boston residents only (photo ID, utility bill or lease). EPA says to keep products in their original containers with labels on, never mix leftovers, and not pour them down the drain; even empty containers can pose hazards. Ask your local agency or Earth 911 for collections near you.",
@@ -464,6 +538,8 @@
     {
       "id": "fire_extinguisher",
       "name": "Fire extinguishers",
+      "emoji": "🧯",
+      "headline": "Take it to a drop-off. Call 311 if you are unsure.",
       "kind": "hazardous",
       "hazard": "Pressurized container; Boston lists it for hazardous-materials drop-off.",
       "guidance": "Boston Zero Waste Day accepts fire extinguishers in its car-related materials group (Boston residents only; photo ID, utility bill or lease). Goodwill Massachusetts lists extinguishers as items it does not accept. Boston's pages do not say whether an extinguisher can go in the trash, so call 311 or check boston.gov/zero-waste-day before putting one out.",
@@ -477,6 +553,8 @@
     {
       "id": "smoke_detector",
       "name": "Smoke detectors",
+      "emoji": "🚨",
+      "headline": "Ionization smoke detectors can go in the trash.",
       "kind": "object",
       "hazard": "EPA: no special disposal instructions for ionization smoke detectors (they contain americium-241).",
       "guidance": "EPA says there are no special disposal instructions for ionization smoke detectors: they may be thrown away with household garbage, or your community may have a separate recycling program. EPA's page covers ionization detectors only, so for other types check the label or manual and your town's rules. Handle any removable battery as a battery (see the battery categories).",
@@ -490,6 +568,8 @@
     {
       "id": "thermometer_mercury",
       "name": "Mercury thermometers and thermostats",
+      "emoji": "🌡️",
+      "headline": "Take it to a hazardous drop-off. It must be intact.",
       "kind": "hazardous",
       "hazard": "Contains liquid mercury, which is toxic and spreads into tiny beads if the glass breaks.",
       "guidance": "Boston Zero Waste Day accepts mercury thermometers, thermostats, barometers and similar items, but they must be intact: Boston will not accept cracked items (Boston residents only; photo ID, utility bill or lease). If one breaks, EPA says never use a vacuum cleaner or a broom on mercury, put the cleanup materials and gloves in a trash bag, and ask your local health department, waste authority or fire department how to dispose of it. EPA recommends mercury-free thermometers.",
@@ -503,6 +583,8 @@
     {
       "id": "mattress",
       "name": "Mattresses and box springs",
+      "emoji": "🛏️",
+      "headline": "Banned from the trash. Ask 311 about free pickup.",
       "kind": "object",
       "hazard": "Not hazardous. Massachusetts has banned mattresses from disposal.",
       "guidance": "The Massachusetts Department of Environmental Protection has banned mattresses from disposal, and Boston will not collect them with curbside trash. Boston schedules free curbside mattress pickup by appointment through 311 for buildings of six units or fewer (limit of 10 items per calendar year); it takes memory foam, innerspring, hybrid and latex mattresses and box springs, but not futons or mattress toppers (those may go out with regular trash). Larger buildings should ask their management company. Goodwill Massachusetts does not accept mattresses.",
@@ -515,6 +597,8 @@
     {
       "id": "bicycle",
       "name": "Bicycles",
+      "emoji": "🚲",
+      "headline": "Give it to Bikes Not Bombs or Goodwill.",
       "kind": "object",
       "hazard": "Not hazardous.",
       "guidance": "Bikes Not Bombs (284 Amory Street, Jamaica Plain) accepts all types and sizes of bikes plus parts and accessories; a donation of $20 to $40 per bike is encouraged. It does not accept bikes with significant rust, e-bikes, kick scooters, anything with a gasoline motor or used helmets, and it asks you to call 617-522-0222 or check its hours first. Goodwill Massachusetts also lists bicycles among donations it accepts.",
@@ -527,6 +611,8 @@
     {
       "id": "hangers",
       "name": "Clothing hangers (wire and plastic)",
+      "emoji": "🧥",
+      "headline": "Hangers go in the trash. Reuse them if you can.",
       "kind": "object",
       "hazard": "Not hazardous, but hangers tangle and damage sorting equipment.",
       "guidance": "Boston says to place clothing hangers, cords, ropes, hoses and other tanglers in the trash, because they wrap around and damage the sorting equipment; they do not go in the blue bin. Reuse is the better route if the hangers are still usable.",

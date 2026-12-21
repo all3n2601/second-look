@@ -1,18 +1,24 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/decision_engine.dart';
 import '../../core/disposal_rules.dart';
+import '../../core/haptics.dart';
 import '../../core/models.dart';
 import '../../data/scan_api.dart';
 import '../../providers.dart';
+import '../../theme/motion.dart';
 import '../../theme/tokens.dart';
-import '../../widgets/days_bar.dart';
-import '../../widgets/stamp_badge.dart';
+import '../../widgets/widgets.dart';
 import '../shared/kind_icon.dart';
 import 'category_picker.dart';
 import 'result_args.dart';
+
+/// Confidence at or above this reads "We're pretty sure"; below it "Best guess".
+const double kSureConfidence = 0.85;
 
 class ResultScreen extends ConsumerStatefulWidget {
   const ResultScreen({super.key, required this.args});
@@ -28,48 +34,58 @@ class _ResultScreenState extends ConsumerState<ResultScreen> {
   /// in place (no new route) so Back still returns to where we came from.
   ScanResult? _picked;
 
+  void _onPick(DisposalRule rule) {
+    tapHaptic(ref);
+    setState(() => _picked = scanFromRule(rule));
+  }
+
   @override
   Widget build(BuildContext context) {
     final scan = _picked ?? widget.args.scan;
-    Widget body;
-    if (scan == null) {
-      body = _NoScan(failure: widget.args.failure, onPick: _onPick);
-    } else {
-      final rules = ref.watch(ruleBookProvider);
-      body = rules.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        // Without rules nothing can be recommended: same as no usable scan.
-        error: (_, _) =>
-            _NoScan(failure: ScanFailure.unrecognized, onPick: _onPick),
-        data: (book) {
-          final options = decide(scan, book.byId(scan.categoryId));
-          if (options.isEmpty) {
-            return _NoScan(failure: ScanFailure.unrecognized, onPick: _onPick);
-          }
-          final rule = book.byId(scan.categoryId);
-          return _Options(
-            scan: scan,
-            options: options,
-            hasDropOffs: rule != null && rule.osmFilter.isNotEmpty,
-          );
-        },
-      );
-    }
+    final actions = const [PebbleGearButton()];
+    if (scan == null) return _noScan(actions);
 
-    return Scaffold(
-      body: SafeArea(
-        child: Column(
-          children: [
-            _AppBar(title: scan == null ? 'What is it?' : 'Result'),
-            Expanded(child: body),
-          ],
-        ),
+    final rules = ref.watch(ruleBookProvider);
+    return rules.when(
+      loading: () => PebbleScaffold(
+        showBack: true,
+        actions: actions,
+        scroll: false,
+        body: const Center(child: CircularProgressIndicator()),
       ),
+      // Without rules nothing can be recommended: same as no usable scan.
+      error: (_, _) => _noScan(actions, failure: ScanFailure.unrecognized),
+      data: (book) {
+        final rule = book.byId(scan.categoryId);
+        final options = decide(scan, rule);
+        if (options.isEmpty) {
+          return _noScan(actions, failure: ScanFailure.unrecognized);
+        }
+        return PebbleScaffold(
+          showBack: true,
+          actions: actions,
+          body: _Options(
+            // A fresh State per category, so the hazard haptic fires per result.
+            key: ValueKey('result-${scan.categoryId}'),
+            scan: scan,
+            rule: rule,
+            options: options,
+            pickedByHand: _picked != null,
+            photo: widget.args.photo,
+          ),
+        );
+      },
     );
   }
 
-  void _onPick(DisposalRule rule) {
-    setState(() => _picked = scanFromRule(rule));
+  Widget _noScan(List<Widget> actions, {ScanFailure? failure}) {
+    return PebbleScaffold(
+      title: 'What is it?',
+      showBack: true,
+      actions: actions,
+      scroll: false,
+      body: _NoScan(failure: failure ?? widget.args.failure, onPick: _onPick),
+    );
   }
 }
 
@@ -85,32 +101,6 @@ ScanResult scanFromRule(DisposalRule rule) => ScanResult(
   reusable: false,
 );
 
-class _AppBar extends StatelessWidget {
-  const _AppBar({required this.title});
-
-  final String title;
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      height: 48,
-      child: Row(
-        children: [
-          const SizedBox(width: 6),
-          IconButton(
-            tooltip: 'Back',
-            icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
-            onPressed: () =>
-                context.canPop() ? context.pop() : context.go('/scan'),
-          ),
-          const SizedBox(width: 2),
-          Text(title, style: Theme.of(context).textTheme.titleMedium),
-        ],
-      ),
-    );
-  }
-}
-
 void _open(BuildContext context, ActionOption option, ScanResult scan) {
   switch (option.tier) {
     case Tier.toss:
@@ -122,389 +112,399 @@ void _open(BuildContext context, ActionOption option, ScanResult scan) {
   }
 }
 
-class _Options extends StatelessWidget {
-  const _Options({
-    required this.scan,
-    required this.options,
-    required this.hasDropOffs,
-  });
+String _tierLabel(Tier tier) => switch (tier) {
+  Tier.use => 'Use it',
+  Tier.give => 'Give it',
+  Tier.toss => 'Toss it right',
+};
 
-  final ScanResult scan;
-  final List<ActionOption> options;
+String _tierEmoji(Tier tier) => switch (tier) {
+  Tier.use => '🌱',
+  Tier.give => '💙',
+  Tier.toss => '📍',
+};
 
-  /// False when the category has no drop-off search (empty `osmFilter`): the
-  /// Toss block then says "See how" instead of "See drop-offs".
-  final bool hasDropOffs;
-
-  @override
-  Widget build(BuildContext context) {
-    final hazardous = scan.kind == ItemKind.hazardous;
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(18, 6, 18, 18),
-      children: [
-        _ItemTag(scan: scan),
-        const SizedBox(height: 14),
-        _TallBlock(
-          option: options.first,
-          hazardous: hazardous,
-          hasDropOffs: hasDropOffs,
-          daysLeft: scan.kind == ItemKind.food && options.first.tier == Tier.use
-              ? scan.daysLeft
-              : null,
-          onTap: () => _open(context, options.first, scan),
-        ),
-        const SizedBox(height: 14),
-        for (var i = 1; i < options.length; i++) ...[
-          if (i > 1) const SizedBox(height: 8),
-          _SlimRow(
-            key: ValueKey('result-row-$i'),
-            option: options[i],
-            onTap: () => _open(context, options[i], scan),
-          ),
-        ],
-        if (hazardous) const _HazardNote(),
-      ],
-    );
-  }
-}
-
-/// Item tag: notched left edge and a punched hole, as in the design.
-class _ItemTag extends StatelessWidget {
-  const _ItemTag({required this.scan});
-
-  final ScanResult scan;
-
-  @override
-  Widget build(BuildContext context) {
-    final pct = (scan.confidence * 100).round();
-    return ClipPath(
-      clipper: const _TagClipper(),
-      child: Container(
-        color: Tokens.card,
-        padding: const EdgeInsets.fromLTRB(46, 12, 14, 12),
-        child: Row(
-          children: [
-            Container(
-              width: 56,
-              height: 56,
-              decoration: BoxDecoration(
-                color: Tokens.paper2,
-                borderRadius: BorderRadius.circular(4),
-              ),
-              child: Icon(kindIcon(scan.kind), size: 34, color: Tokens.ink),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    scan.itemName,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontFamily: Tokens.bodyFont,
-                      fontSize: 19,
-                      fontWeight: FontWeight.w700,
-                      height: 1.2,
-                      color: Tokens.ink,
-                    ),
-                  ),
-                  Text(
-                    '$pct% sure',
-                    style: const TextStyle(
-                      fontFamily: Tokens.bodyFont,
-                      fontSize: 13,
-                      color: Tokens.ink2,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _TagClipper extends CustomClipper<Path> {
-  const _TagClipper();
-
-  @override
-  Path getClip(Size size) => Path()
-    ..moveTo(0, size.height / 2)
-    ..lineTo(16, 0)
-    ..lineTo(size.width, 0)
-    ..lineTo(size.width, size.height)
-    ..lineTo(16, size.height)
-    ..close();
-
-  @override
-  bool shouldReclip(_TagClipper old) => false;
-}
-
-String _whereLabel(Tier tier, {required bool hasDropOffs}) => switch (tier) {
+String _actionLabel(Tier tier, {required bool hasDropOffs}) => switch (tier) {
   Tier.use => 'See how',
   Tier.give => 'Give it away',
   Tier.toss => hasDropOffs ? 'See drop-offs' : 'See how',
 };
 
-class _TallBlock extends StatelessWidget {
-  const _TallBlock({
+class _Options extends ConsumerStatefulWidget {
+  const _Options({
+    super.key,
+    required this.scan,
+    required this.rule,
+    required this.options,
+    required this.pickedByHand,
+    this.photo,
+  });
+
+  final ScanResult scan;
+  final DisposalRule? rule;
+  final List<ActionOption> options;
+  final bool pickedByHand;
+  final Uint8List? photo;
+
+  @override
+  ConsumerState<_Options> createState() => _OptionsState();
+}
+
+class _OptionsState extends ConsumerState<_Options> {
+  bool get _hazardous => widget.scan.kind == ItemKind.hazardous;
+
+  @override
+  void initState() {
+    super.initState();
+    // A hazardous result opens with a firm tap, never a celebratory one.
+    if (_hazardous) warnHaptic(ref);
+  }
+
+  void _go(ActionOption option) {
+    tapHaptic(ref);
+    _open(context, option, widget.scan);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scan = widget.scan;
+    final rule = widget.rule;
+    final options = widget.options;
+    final winner = options.first;
+    final nudges = ref.watch(settingsProvider).showHazardNudges;
+    final emoji = (rule == null || rule.emoji.isEmpty)
+        ? kindEmoji(scan.kind)
+        : rule.emoji;
+    final sure = scan.confidence >= kSureConfidence;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: 8),
+        Center(
+          child: Medallion.tier(
+            key: const ValueKey('result-medallion'),
+            tier: winner.tier,
+            emoji: emoji,
+            image: widget.photo == null ? null : MemoryImage(widget.photo!),
+            size: 112,
+            semanticLabel: widget.photo == null
+                ? scan.itemName
+                : 'Your photo of ${scan.itemName}',
+          ),
+        ),
+        const SizedBox(height: 22),
+        Semantics(
+          header: true,
+          child: Text(
+            scan.itemName,
+            key: const ValueKey('result-item-name'),
+            textAlign: TextAlign.center,
+            maxLines: 3,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontFamily: Tokens.fontFamily,
+              fontWeight: FontWeight.w900,
+              fontSize: 28,
+              height: 1.12,
+              color: Tokens.ink,
+            ),
+          ),
+        ),
+        const SizedBox(height: 10),
+        Center(
+          child: widget.pickedByHand
+              ? const PebbleChip(
+                  key: ValueKey('result-confidence'),
+                  label: 'You picked this',
+                  icon: Icons.touch_app_rounded,
+                )
+              : PebbleChip(
+                  key: const ValueKey('result-confidence'),
+                  label: sure ? "We're pretty sure" : 'Best guess',
+                  icon: sure
+                      ? Icons.check_circle_rounded
+                      : Icons.help_outline_rounded,
+                  tint: sure ? Tokens.useTint : Tokens.surface,
+                  ink: sure ? Tokens.useInk : Tokens.muted,
+                ),
+        ),
+        const SizedBox(height: 22),
+        _AnswerCard(
+          option: winner,
+          headline: rule?.headline ?? '',
+          hazardous: _hazardous,
+          hasDropOffs: rule != null && rule.osmFilter.isNotEmpty,
+          daysLeft: scan.kind == ItemKind.food && winner.tier == Tier.use
+              ? scan.daysLeft
+              : null,
+          onPressed: () => _go(winner),
+        ),
+        for (var i = 1; i < options.length; i++) ...[
+          const SizedBox(height: 12),
+          _QuietCard(
+            key: ValueKey('result-row-$i'),
+            option: options[i],
+            onTap: () => _go(options[i]),
+          ),
+        ],
+        if (_hazardous && nudges) ...[
+          const SizedBox(height: 16),
+          _HazardNudges(hazard: rule?.hazard ?? ''),
+        ],
+      ],
+    );
+  }
+}
+
+/// The winning tier's card: its colour, the one-sentence answer, one button.
+/// Eases in once (skipped for hazardous items and when motion is reduced).
+class _AnswerCard extends StatelessWidget {
+  const _AnswerCard({
     required this.option,
+    required this.headline,
     required this.hazardous,
     required this.hasDropOffs,
-    required this.onTap,
+    required this.onPressed,
     this.daysLeft,
   });
 
   final ActionOption option;
+  final String headline;
   final bool hazardous;
   final bool hasDropOffs;
-
-  /// Time left for fresh food on the USE block; draws the days bar.
   final int? daysLeft;
-  final VoidCallback onTap;
+  final VoidCallback onPressed;
 
   @override
   Widget build(BuildContext context) {
     final fg = Tokens.onTier(option.tier);
-    return Semantics(
-      button: true,
-      label: '${option.title}. ${option.subtitle}',
-      onTap: onTap,
-      excludeSemantics: true,
-      child: GestureDetector(
-        key: const ValueKey('result-block'),
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 262),
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: Tokens.tierColor(option.tier),
-              borderRadius: BorderRadius.circular(6),
+    final answer = headline.isEmpty ? option.subtitle : headline;
+    // Toss subtitles repeat the headline; Use and Give carry extra detail
+    // (days left, the reuse tip) worth keeping.
+    final showSubtitle = option.tier != Tier.toss && option.subtitle != answer;
+
+    final card = GestureDetector(
+      key: const ValueKey('result-block'),
+      behavior: HitTestBehavior.opaque,
+      // Whole card is a bigger target; the button is the one semantic action.
+      onTap: onPressed,
+      child: PebbleCard(
+        color: Tokens.tierColor(option.tier),
+        radius: Tokens.rHero,
+        shadowColor: Tokens.tierColor(option.tier),
+        padding: const EdgeInsets.fromLTRB(22, 20, 22, 22),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _TierPill(tier: option.tier, color: fg),
+            const SizedBox(height: 16),
+            if (hazardous) ...[
+              Text(
+                "Don't put it in the bin",
+                key: const ValueKey('hazard-first-line'),
+                style: TextStyle(
+                  fontFamily: Tokens.fontFamily,
+                  fontWeight: FontWeight.w900,
+                  fontSize: 28,
+                  height: 1.1,
+                  color: fg,
+                ),
+              ),
+              const SizedBox(height: 10),
+            ],
+            Text(
+              answer,
+              key: const ValueKey('result-headline'),
+              style: TextStyle(
+                fontFamily: Tokens.fontFamily,
+                fontWeight: hazardous ? FontWeight.w700 : FontWeight.w900,
+                fontSize: hazardous ? 18 : 26,
+                height: hazardous ? 1.3 : 1.15,
+                color: fg,
+              ),
             ),
-            child: Stack(
+            if (showSubtitle) ...[
+              const SizedBox(height: 10),
+              Text(
+                option.subtitle,
+                key: const ValueKey('option-subtitle'),
+                maxLines: 4,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontFamily: Tokens.fontFamily,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 16,
+                  height: 1.35,
+                  color: fg,
+                ),
+              ),
+            ],
+            if (daysLeft != null) ...[
+              const SizedBox(height: 14),
+              DaysBar(daysLeft: daysLeft!, color: fg),
+            ],
+            const SizedBox(height: 20),
+            PebbleButton(
+              key: const ValueKey('result-action'),
+              label: _actionLabel(option.tier, hasDropOffs: hasDropOffs),
+              tier: option.tier,
+              style: PebbleButtonStyle.tonal,
+              onPressed: onPressed,
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (hazardous || motionReduced(context)) return card;
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 380),
+      curve: Curves.easeOutCubic,
+      builder: (context, t, child) => Opacity(
+        opacity: t,
+        child: Transform.translate(
+          offset: Offset(0, (1 - t) * 18),
+          child: child,
+        ),
+      ),
+      child: card,
+    );
+  }
+}
+
+/// Small translucent label naming the action ("Use it", "Toss it right").
+class _TierPill extends StatelessWidget {
+  const _TierPill({required this.tier, required this.color});
+
+  final Tier tier;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.16),
+        borderRadius: BorderRadius.circular(Tokens.rPill),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ExcludeSemantics(
+            child: Text(
+              _tierEmoji(tier),
+              style: const TextStyle(fontSize: 14, height: 1),
+            ),
+          ),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(
+              _tierLabel(tier),
+              style: TextStyle(
+                fontFamily: Tokens.fontFamily,
+                fontWeight: FontWeight.w900,
+                fontSize: 14,
+                color: color,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A non-winning option: white card, tier-coloured title, the reason.
+class _QuietCard extends StatelessWidget {
+  const _QuietCard({super.key, required this.option, required this.onTap});
+
+  final ActionOption option;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return PebbleCard(
+      onTap: onTap,
+      semanticLabel: '${_tierLabel(option.tier)}. ${option.subtitle}',
+      radius: Tokens.rCard,
+      padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
+      child: Row(
+        children: [
+          ExcludeSemantics(
+            child: PebbleLeading(
+              emoji: _tierEmoji(option.tier),
+              tint: Tokens.tierTint(option.tier),
+              ink: Tokens.tierInk(option.tier),
+            ),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (hazardous)
-                  const Positioned(
-                    left: 0,
-                    top: 0,
-                    bottom: 0,
-                    width: 12,
-                    child: _HazardStripe(),
+                Text(
+                  _tierLabel(option.tier),
+                  style: TextStyle(
+                    fontFamily: Tokens.fontFamily,
+                    fontWeight: FontWeight.w900,
+                    fontSize: 16,
+                    color: Tokens.tierInk(option.tier),
                   ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(30, 20, 20, 20),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Align(
-                        alignment: Alignment.topRight,
-                        child: StampBadge(tier: option.tier, color: fg),
-                      ),
-                      const SizedBox(height: 20),
-                      Text(
-                        option.title,
-                        style: TextStyle(
-                          fontFamily: Tokens.bodyFont,
-                          fontSize: 22,
-                          fontWeight: FontWeight.w700,
-                          height: 1.2,
-                          color: fg,
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      Text(
-                        option.subtitle,
-                        key: const ValueKey('option-subtitle'),
-                        maxLines: 4,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontFamily: Tokens.bodyFont,
-                          fontSize: 15,
-                          height: 1.45,
-                          color: fg,
-                        ),
-                      ),
-                      if (daysLeft != null) ...[
-                        const SizedBox(height: 14),
-                        DaysBar(daysLeft: daysLeft!, color: fg),
-                      ],
-                      const SizedBox(height: 18),
-                      Row(
-                        children: [
-                          Flexible(
-                            child: Text(
-                              _whereLabel(option.tier, hasDropOffs: hasDropOffs),
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontFamily: Tokens.bodyFont,
-                                fontSize: 15,
-                                fontWeight: FontWeight.w600,
-                                color: fg,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 4),
-                          Icon(Icons.chevron_right, size: 18, color: fg),
-                        ],
-                      ),
-                    ],
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  option.subtitle,
+                  key: const ValueKey('option-subtitle'),
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontFamily: Tokens.fontFamily,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 14,
+                    height: 1.35,
+                    color: Tokens.muted,
                   ),
                 ),
               ],
             ),
           ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Ink and amber diagonal stripes down the left edge of a hazard block.
-class _HazardStripe extends StatelessWidget {
-  const _HazardStripe();
-
-  @override
-  Widget build(BuildContext context) {
-    return const ExcludeSemantics(
-      child: ClipRRect(
-        key: ValueKey('hazard-stripe'),
-        borderRadius: BorderRadius.horizontal(left: Radius.circular(6)),
-        child: CustomPaint(painter: _StripePainter()),
-      ),
-    );
-  }
-}
-
-class _StripePainter extends CustomPainter {
-  const _StripePainter();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    canvas.drawRect(Offset.zero & size, Paint()..color = Tokens.toss);
-    final ink = Paint()..color = Tokens.ink;
-    const period = 14.0 * 1.4142135623730951; // 14px along the stripe normal
-    // -45deg stripes: ink band then amber band of equal width.
-    for (var y = -size.width - period; y < size.height + period; y += period) {
-      final path = Path()
-        ..moveTo(0, y + size.width)
-        ..lineTo(size.width, y)
-        ..lineTo(size.width, y + period / 2)
-        ..lineTo(0, y + size.width + period / 2)
-        ..close();
-      canvas.drawPath(path, ink);
-    }
-  }
-
-  @override
-  bool shouldRepaint(_StripePainter old) => false;
-}
-
-class _SlimRow extends StatelessWidget {
-  const _SlimRow({super.key, required this.option, required this.onTap});
-
-  final ActionOption option;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      label: '${option.title}. ${option.subtitle}',
-      onTap: onTap,
-      excludeSemantics: true,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.fromLTRB(12, 11, 12, 11),
-          decoration: BoxDecoration(
-            color: Tokens.card,
-            borderRadius: const BorderRadius.horizontal(
-              right: Radius.circular(4),
-            ),
-            border: Border(
-              left: BorderSide(color: Tokens.tierColor(option.tier), width: 6),
-            ),
+          const SizedBox(width: 8),
+          const Icon(
+            Icons.chevron_right_rounded,
+            size: 22,
+            color: Tokens.faint,
           ),
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      option.title,
-                      style: const TextStyle(
-                        fontFamily: Tokens.bodyFont,
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
-                        color: Tokens.ink,
-                      ),
-                    ),
-                    Text(
-                      option.subtitle,
-                      key: const ValueKey('option-subtitle'),
-                      maxLines: 3,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontFamily: Tokens.bodyFont,
-                        fontSize: 13,
-                        color: Tokens.ink2,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 12),
-              const Icon(Icons.chevron_right, size: 18, color: Tokens.ink2),
-            ],
-          ),
-        ),
+        ],
       ),
     );
   }
 }
 
-class _HazardNote extends StatelessWidget {
-  const _HazardNote();
+/// Optional extra reminders for hazardous items (settings.showHazardNudges).
+/// The core "Don't put it in the bin" line lives on the answer card and is
+/// always shown.
+class _HazardNudges extends StatelessWidget {
+  const _HazardNudges({required this.hazard});
+
+  final String hazard;
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(top: 14),
-      child: Container(
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: Tokens.paper2,
-          borderRadius: BorderRadius.circular(4),
+    return Column(
+      key: const ValueKey('hazard-nudges'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (hazard.isNotEmpty) ...[
+          PebbleNotice(emoji: '⚠️', text: hazard),
+          const SizedBox(height: 10),
+        ],
+        const PebbleNotice.tip(
+          icon: Icons.info_outline_rounded,
+          text: "Use and Give aren't offered for hazardous items.",
         ),
-        child: const Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(
-              padding: EdgeInsets.only(top: 2),
-              child: Icon(Icons.info_outline, size: 18, color: Tokens.ink),
-            ),
-            SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                "Use and Give aren't offered for hazardous items.",
-                style: TextStyle(
-                  fontFamily: Tokens.bodyFont,
-                  fontSize: 14,
-                  color: Tokens.ink,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
+      ],
     );
   }
 }
@@ -533,77 +533,33 @@ class _NoScan extends ConsumerWidget {
     return ListView(
       key: const ValueKey('result-no-scan'),
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-      padding: const EdgeInsets.fromLTRB(18, 6, 18, 18),
+      padding: const EdgeInsets.only(top: 12, bottom: 12),
       children: [
         if (message != null) ...[
-          _Banner(
-            message: message,
-            offline: failure == ScanFailure.offline,
+          Semantics(
+            container: true,
+            liveRegion: true,
+            child: PebbleNotice(
+              key: const ValueKey('result-banner'),
+              icon: failure == ScanFailure.offline
+                  ? Icons.cloud_off_outlined
+                  : Icons.info_outline,
+              text: message,
+            ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 14),
         ],
         rules.when(
           loading: () => const Padding(
             padding: EdgeInsets.symmetric(vertical: 32),
             child: Center(child: CircularProgressIndicator()),
           ),
-          error: (_, _) => const _Banner(
-            message: "Couldn't load the list. Go back and try again.",
+          error: (_, _) => const PebbleNotice.error(
+            text: "Couldn't load the list. Go back and try again.",
           ),
           data: (book) => CategoryPicker(rules: book.all, onPick: onPick),
         ),
       ],
-    );
-  }
-}
-
-/// Warning banner as in the design: amber ground, icon, message. The
-/// cloud-off icon is only for the offline case; everything else gets a
-/// neutral info icon.
-class _Banner extends StatelessWidget {
-  const _Banner({required this.message, this.offline = false});
-
-  final String message;
-  final bool offline;
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      container: true,
-      liveRegion: true,
-      child: Container(
-        key: const ValueKey('result-banner'),
-        padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-        decoration: BoxDecoration(
-          color: Tokens.warnBanner,
-          borderRadius: BorderRadius.circular(4),
-        ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(
-              padding: const EdgeInsets.only(top: 1),
-              child: Icon(
-                offline ? Icons.cloud_off_outlined : Icons.info_outline,
-                size: 18,
-                color: Tokens.ink,
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                message,
-                style: const TextStyle(
-                  fontFamily: Tokens.bodyFont,
-                  fontSize: 14,
-                  height: 1.4,
-                  color: Tokens.ink,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

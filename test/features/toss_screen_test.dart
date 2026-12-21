@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
@@ -16,10 +17,12 @@ import 'package:second_look/core/models.dart';
 import 'package:second_look/features/toss/toss_screen.dart';
 import 'package:second_look/data/diversion_repo.dart';
 import 'package:second_look/data/scan_cache.dart';
+import 'package:second_look/data/settings_repo.dart';
 import 'package:second_look/features/scan/camera_gateway.dart';
 import 'package:second_look/features/scan/scan_screen.dart';
 import 'package:second_look/providers.dart';
 import 'package:second_look/theme/app_theme.dart';
+import 'package:second_look/widgets/widgets.dart';
 
 import '../support/fakes.dart';
 import '../support/load_fonts.dart';
@@ -52,6 +55,7 @@ class _Harness {
     this.launchResult = true,
     this.launchThrows = false,
     this.ruleSource,
+    this.settings = const AppSettings(),
   }) : repo = FakeDropOffRepo(drops, error: repoError, gate: gate);
 
   final FakeDropOffRepo repo;
@@ -67,6 +71,9 @@ class _Harness {
   /// When set, every rule's `source` is replaced with this string.
   final String? ruleSource;
 
+  /// Settings the screen starts with.
+  final AppSettings settings;
+
   RuleBook _rules() {
     final book = loadRuleBook();
     final override = ruleSource;
@@ -81,6 +88,7 @@ class _Harness {
   }
 
   List<Override> get overrides => [
+    initialSettingsProvider.overrideWithValue(settings),
     diversionRepoProvider.overrideWithValue(diversions),
     cameraGatewayProvider.overrideWithValue(FakeCameraGateway()),
     scanCacheProvider.overrideWithValue(InMemoryScanCache()),
@@ -109,6 +117,10 @@ class _Harness {
   }
 }
 
+/// A text shown inside the confirmation toast (not the button of the same words).
+Finder _toast(String text) =>
+    find.descendant(of: find.byType(SnackBar), matching: find.text(text));
+
 Future<void> _pump(
   WidgetTester tester,
   _Harness h,
@@ -119,6 +131,8 @@ Future<void> _pump(
   tester.view.physicalSize = Size(390 * 3, height * 3);
   tester.view.devicePixelRatio = 3;
   addTearDown(tester.view.reset);
+  // A fresh tree, so a second _pump in one test gets its own provider state.
+  await tester.pumpWidget(const SizedBox());
   await tester.pumpWidget(h.app(ruleId, onDone: onDone));
   await tester.pumpAndSettle();
 }
@@ -142,12 +156,15 @@ void main() {
 
     final rule = loadRuleBook().byId('battery_lithium')!;
     expect(find.text(rule.name), findsWidgets);
-    expect(find.text(rule.guidance), findsOneWidget);
     expect(find.text(rule.hazard), findsOneWidget);
-    expect(find.text('Hazardous'), findsOneWidget);
+    expect(find.text("Don't put it in the bin"), findsOneWidget);
     expect(h.repo.calls.single.key, 'battery_lithium');
     expect(h.repo.calls.single.lat, _home.point.latitude);
 
+    // The nearest place is featured; the other four sit in "Also nearby",
+    // nearest first. The sixth is never shown.
+    expect(find.text('Nearest drop-off'), findsOneWidget);
+    expect(find.text('Also nearby'), findsOneWidget);
     final names = [
       'Near place',
       'Mid place',
@@ -155,14 +172,14 @@ void main() {
       'Fifth place',
       'Far place',
     ];
-    final ys = [
-      for (final n in names) tester.getTopLeft(find.text(n)).dy,
-    ];
-    expect(ys, orderedEquals([...ys]..sort()));
+    final ys = [for (final n in names) tester.getTopLeft(find.text(n)).dy];
+    expect(ys.first, lessThan(ys[1]));
+    expect(ys.skip(1), orderedEquals([...ys.skip(1)]..sort()));
     expect(find.text('Sixth place'), findsNothing);
-    expect(find.text('Directions'), findsNWidgets(5));
-    // 100 m -> feet, 640 m -> 0.4 mi.
-    expect(find.text('328 ft'), findsOneWidget);
+    // One Directions button, for the nearest place.
+    expect(find.text('Directions'), findsOneWidget);
+    // 100 m -> 330 ft (imperial default), 640 m -> 0.4 mi.
+    expect(find.text('330 ft'), findsOneWidget);
     expect(find.text('0.4 mi'), findsOneWidget);
     expect(find.byType(FlutterMap), findsOneWidget);
     // 5 drop-off pins plus the user.
@@ -185,8 +202,10 @@ void main() {
   testWidgets('real location shows no fallback header', (tester) async {
     final h = _Harness(drops: [_drop('Spot', 300)]);
     await _pump(tester, h, 'battery_lithium');
-    expect(find.textContaining('Showing places near Northeastern'),
-        findsNothing);
+    expect(
+      find.textContaining('Showing places near Northeastern'),
+      findsNothing,
+    );
   });
 
   testWidgets('empty drop-off list shows the check-your-city card, not an '
@@ -206,8 +225,10 @@ void main() {
 
     await tester.tap(find.text('Open city waste site'));
     await tester.pump();
-    expect(h.launched.single.toString(),
-        loadRuleBook().byId('paint_oil')!.source);
+    expect(
+      h.launched.single.toString(),
+      loadRuleBook().byId('paint_oil')!.source,
+    );
   });
 
   testWidgets('repo error behaves like the empty state', (tester) async {
@@ -235,7 +256,9 @@ void main() {
 
   testWidgets('directions button launches a maps url with the drop-off '
       'coordinates', (tester) async {
-    final h = _Harness(drops: [_drop('Spot', 300, lat: 42.3601, lng: -71.0589)]);
+    final h = _Harness(
+      drops: [_drop('Spot', 300, lat: 42.3601, lng: -71.0589)],
+    );
     await _pump(tester, h, 'battery_lithium');
     await tester.tap(find.text('Directions'));
     await tester.pump();
@@ -248,13 +271,17 @@ void main() {
   test('directionsUri uses Apple Maps on iOS', () {
     debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
     addTearDown(() => debugDefaultTargetPlatformOverride = null);
-    expect(directionsUri(42.5, -71.25).toString(),
-        'https://maps.apple.com/?daddr=42.5,-71.25');
+    expect(
+      directionsUri(42.5, -71.25).toString(),
+      'https://maps.apple.com/?daddr=42.5,-71.25',
+    );
   });
 
   test('directionsUri uses Google Maps elsewhere', () {
-    expect(directionsUri(42.5, -71.25).toString(),
-        'https://www.google.com/maps/dir/?api=1&destination=42.5,-71.25');
+    expect(
+      directionsUri(42.5, -71.25).toString(),
+      'https://www.google.com/maps/dir/?api=1&destination=42.5,-71.25',
+    );
   });
 
   test('formatDistance converts meters to miles or feet', () {
@@ -278,10 +305,16 @@ void main() {
   testWidgets('subtitle falls back to the source host without an address', (
     tester,
   ) async {
-    final h = _Harness(drops: [
-      _drop('Seeded site', 300,
-          address: null, source: 'https://www.boston.gov/some/page'),
-    ]);
+    final h = _Harness(
+      drops: [
+        _drop(
+          'Seeded site',
+          300,
+          address: null,
+          source: 'https://www.boston.gov/some/page',
+        ),
+      ],
+    );
     await _pump(tester, h, 'battery_lithium');
     expect(find.text('www.boston.gov'), findsOneWidget);
   });
@@ -305,7 +338,7 @@ void main() {
     final h = _Harness(drops: [_drop('Spot', 300)]);
     await _pump(tester, h, 'no_such_rule');
     expect(find.text("We don't have rules for this item yet"), findsOneWidget);
-    expect(find.byTooltip('Back'), findsOneWidget);
+    expect(find.byType(PebbleBackButton), findsOneWidget);
     expect(h.repo.calls, isEmpty);
   });
 
@@ -313,11 +346,11 @@ void main() {
     var done = 0;
     final h = _Harness(drops: [_drop('Spot', 300)]);
     await _pump(tester, h, 'battery_lithium', onDone: () async => done++);
-    await tester.tap(find.text('Mark done'));
+    await tester.tap(find.text('I dropped it off'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
     expect(done, 1);
-    expect(find.text('Marked done'), findsOneWidget);
+    expect(_toast('I dropped it off'), findsOneWidget);
   });
 
   testWidgets('mark done without onDone does not crash and still toasts', (
@@ -325,47 +358,57 @@ void main() {
   ) async {
     final h = _Harness(drops: [_drop('Spot', 300)]);
     await _pump(tester, h, 'battery_lithium');
-    await tester.tap(find.text('Mark done'));
+    await tester.tap(find.text('I dropped it off'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
-    expect(find.text('Marked done'), findsOneWidget);
+    expect(_toast('I dropped it off'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
   testWidgets('long text wraps without overflow at 320 wide', (tester) async {
-    final h = _Harness(drops: [
-      _drop('A very long drop-off name that keeps going and going '
-          'well beyond one line of text', 300,
-          address: 'An equally long street address, Suite 400, Boston, MA'),
-    ]);
+    final h = _Harness(
+      drops: [
+        _drop(
+          'A very long drop-off name that keeps going and going '
+          'well beyond one line of text',
+          300,
+          address: 'An equally long street address, Suite 400, Boston, MA',
+        ),
+      ],
+    );
     tester.view.physicalSize = const Size(320 * 3, 640 * 3);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(h.app('battery_lithium'));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
-    expect(find.text(loadRuleBook().byId('battery_lithium')!.guidance),
-        findsOneWidget);
+    final tip = splitFirstSentence(
+      loadRuleBook().byId('battery_lithium')!.guidance,
+    );
+    expect(find.text(tip.first), findsOneWidget);
+    expect(find.text('Directions'), findsOneWidget);
   });
 
   testWidgets('router /toss route builds TossScreen from the rule param', (
     tester,
   ) async {
     final h = _Harness(drops: [_drop('Spot', 300)]);
-    await tester.pumpWidget(ProviderScope(
-      overrides: [
-        ruleBookProvider.overrideWith((ref) => loadRuleBook()),
-        dropOffRepoProvider.overrideWith((ref) => h.repo),
-        locationProvider.overrideWith((ref) => _home),
-        tileProviderFactoryProvider.overrideWithValue(BlankTileProvider.new),
-        routerProvider.overrideWith((ref) {
-          final r = buildRouter(initialLocation: '/toss?rule=sharps');
-          ref.onDispose(r.dispose);
-          return r;
-        }),
-      ],
-      child: const SecondLookApp(),
-    ));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          ruleBookProvider.overrideWith((ref) => loadRuleBook()),
+          dropOffRepoProvider.overrideWith((ref) => h.repo),
+          locationProvider.overrideWith((ref) => _home),
+          tileProviderFactoryProvider.overrideWithValue(BlankTileProvider.new),
+          routerProvider.overrideWith((ref) {
+            final r = buildRouter(initialLocation: '/toss?rule=sharps');
+            ref.onDispose(r.dispose);
+            return r;
+          }),
+        ],
+        child: const SecondLookApp(),
+      ),
+    );
     await tester.pumpAndSettle();
     expect(find.byType(TossScreen), findsOneWidget);
     expect(h.repo.calls.single.key, 'sharps');
@@ -384,7 +427,9 @@ void main() {
       expect(find.text("Couldn't open that link"), findsOneWidget);
     });
 
-    testWidgets('directions: launcher throwing shows the toast', (tester) async {
+    testWidgets('directions: launcher throwing shows the toast', (
+      tester,
+    ) async {
       final h = _Harness(drops: [_drop('Spot', 300)], launchThrows: true);
       await _pump(tester, h, 'battery_lithium');
       await tester.tap(find.text('Directions'));
@@ -448,21 +493,27 @@ void main() {
       tester.view.physicalSize = const Size(390 * 3, 844 * 3);
       tester.view.devicePixelRatio = 3;
       addTearDown(tester.view.reset);
-      await tester.pumpWidget(ProviderScope(
-        overrides: h.overrides,
-        child: MaterialApp(
-          navigatorKey: navKey,
-          theme: buildTheme(),
-          home: const Scaffold(body: Text('Base page')),
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: h.overrides,
+          child: MaterialApp(
+            navigatorKey: navKey,
+            theme: buildTheme(),
+            home: const Scaffold(body: Text('Base page')),
+          ),
         ),
-      ));
-      navKey.currentState!.push(MaterialPageRoute<void>(
-        builder: (_) => const Scaffold(body: Text('Underlay page')),
-      ));
+      );
+      navKey.currentState!.push(
+        MaterialPageRoute<void>(
+          builder: (_) => const Scaffold(body: Text('Underlay page')),
+        ),
+      );
       await tester.pumpAndSettle();
-      navKey.currentState!.push(MaterialPageRoute<void>(
-        builder: (_) => TossScreen(ruleId: 'battery_lithium', onDone: onDone),
-      ));
+      navKey.currentState!.push(
+        MaterialPageRoute<void>(
+          builder: (_) => TossScreen(ruleId: 'battery_lithium', onDone: onDone),
+        ),
+      );
       await tester.pumpAndSettle();
       return h;
     }
@@ -471,11 +522,11 @@ void main() {
       tester,
     ) async {
       await pushed(tester, onDone: () async {});
-      await tester.tap(find.text('Mark done'));
+      await tester.tap(find.text('I dropped it off'));
       await tester.pumpAndSettle();
       expect(find.byType(TossScreen), findsNothing);
       expect(find.text('Underlay page'), findsOneWidget);
-      expect(find.text('Marked done'), findsOneWidget);
+      expect(_toast('I dropped it off'), findsOneWidget);
     });
 
     testWidgets('Back while onDone runs does not pop the screen underneath', (
@@ -483,9 +534,9 @@ void main() {
     ) async {
       final gate = Completer<void>();
       await pushed(tester, onDone: () => gate.future);
-      await tester.tap(find.text('Mark done'));
+      await tester.tap(find.text('I dropped it off'));
       await tester.pump();
-      await tester.tap(find.byTooltip('Back'));
+      await tester.tap(find.byType(PebbleBackButton));
       await tester.pumpAndSettle();
       expect(find.text('Underlay page'), findsOneWidget);
 
@@ -500,21 +551,25 @@ void main() {
       tester,
     ) async {
       var calls = 0;
-      await pushed(tester, onDone: () async {
-        calls++;
-        throw StateError('db down');
-      });
-      await tester.tap(find.text('Mark done'));
+      await pushed(
+        tester,
+        onDone: () async {
+          calls++;
+          throw StateError('db down');
+        },
+      );
+      await tester.tap(find.text('I dropped it off'));
       await tester.pumpAndSettle();
       expect(find.text("Couldn't save that. Try again."), findsOneWidget);
-      expect(find.text('Marked done'), findsNothing);
+      expect(_toast('I dropped it off'), findsNothing);
       expect(find.byType(TossScreen), findsOneWidget);
-      final button = tester.widget<FilledButton>(
-        find.widgetWithText(FilledButton, 'Mark done'),
+      final button = tester.widget<PebbleButton>(
+        find.widgetWithText(PebbleButton, 'I dropped it off'),
       );
       expect(button.onPressed, isNotNull);
+      expect(button.loading, isFalse);
 
-      await tester.tap(find.text('Mark done'));
+      await tester.tap(find.text('I dropped it off'));
       await tester.pumpAndSettle();
       expect(calls, 2);
     });
@@ -523,21 +578,26 @@ void main() {
       final gate = Completer<void>();
       var calls = 0;
       final h = _Harness(drops: [_drop('Spot', 300)]);
-      await _pump(tester, h, 'battery_lithium', onDone: () {
-        calls++;
-        return gate.future;
-      });
-      await tester.tap(find.text('Mark done'));
+      await _pump(
+        tester,
+        h,
+        'battery_lithium',
+        onDone: () {
+          calls++;
+          return gate.future;
+        },
+      );
+      await tester.tap(find.text('I dropped it off'));
       await tester.pump();
-      await tester.tap(find.text('Mark done'), warnIfMissed: false);
+      // The label is replaced by a spinner while it runs.
+      final done = find.descendant(
+        of: find.byType(MarkDoneButton),
+        matching: find.byType(PebbleButton),
+      );
+      await tester.tap(done, warnIfMissed: false);
       await tester.pump();
       expect(calls, 1);
-      expect(
-        tester
-            .widget<FilledButton>(find.widgetWithText(FilledButton, 'Mark done'))
-            .onPressed,
-        isNull,
-      );
+      expect(tester.widget<PebbleButton>(done).loading, isTrue);
       gate.complete();
       await tester.pumpAndSettle();
       expect(calls, 1);
@@ -570,10 +630,12 @@ void main() {
       tester.view.physicalSize = const Size(390 * 3, 844 * 3);
       tester.view.devicePixelRatio = 3;
       addTearDown(tester.view.reset);
-      await tester.pumpWidget(ProviderScope(
-        overrides: h.overrides,
-        child: MaterialApp.router(theme: buildTheme(), routerConfig: router),
-      ));
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: h.overrides,
+          child: MaterialApp.router(theme: buildTheme(), routerConfig: router),
+        ),
+      );
       await tester.pumpAndSettle();
       return router;
     }
@@ -582,7 +644,7 @@ void main() {
       final h = _Harness(drops: [_drop('Spot', 300)]);
       await routed(tester, h, initial: '/toss?rule=battery_lithium');
       expect(find.byType(TossScreen), findsOneWidget);
-      await tester.tap(find.byTooltip('Back'));
+      await tester.tap(find.byType(PebbleBackButton));
       await tester.pumpAndSettle();
       expect(find.text('Scan page'), findsOneWidget);
       expect(find.byType(TossScreen), findsNothing);
@@ -593,16 +655,18 @@ void main() {
       final router = await routed(tester, h, initial: '/scan');
       router.push('/toss?rule=battery_lithium');
       await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('Back'));
+      await tester.tap(find.byType(PebbleBackButton));
       await tester.pumpAndSettle();
       expect(find.text('Scan page'), findsOneWidget);
       expect(router.canPop(), isFalse);
     });
 
-    testWidgets('Mark done with no history goes to /scan', (tester) async {
+    testWidgets('I dropped it off with no history goes to /scan', (
+      tester,
+    ) async {
       final h = _Harness(drops: [_drop('Spot', 300)]);
       await routed(tester, h, initial: '/toss?rule=battery_lithium');
-      await tester.tap(find.text('Mark done'));
+      await tester.tap(find.text('I dropped it off'));
       await tester.pumpAndSettle();
       expect(find.text('Scan page'), findsOneWidget);
     });
@@ -611,20 +675,14 @@ void main() {
   testWidgets('directions button is labelled with the place name and the map '
       'is decorative', (tester) async {
     final handle = tester.ensureSemantics();
-    final h = _Harness(drops: [_drop('Best Buy', 300), _drop('City site', 900)]);
-    await _pump(tester, h, 'battery_lithium');
-    final labels = [
-      for (var i = 0; i < 2; i++)
-        tester
-            .getSemantics(
-              find.ancestor(
-                of: find.text('Directions').at(i),
-                matching: find.byType(OutlinedButton),
-              ),
-            )
-            .label,
-    ];
-    expect(labels, ['Directions to Best Buy', 'Directions to City site']);
+    final h = _Harness(
+      drops: [_drop('Best Buy', 300), _drop('City site', 900)],
+    );
+    await _pump(tester, h, 'battery_lithium', height: 1400);
+    String label() => tester
+        .getSemantics(find.widgetWithText(PebbleButton, 'Directions'))
+        .label;
+    expect(label(), 'Directions to Best Buy');
     final exclude = tester.widget<ExcludeSemantics>(
       find
           .ancestor(
@@ -634,8 +692,15 @@ void main() {
           .first,
     );
     expect(exclude.excluding, isTrue);
+    // The other place is a labelled button in "Also nearby"; picking it makes
+    // it the one with the Directions button.
+    expect(find.bySemanticsLabel(RegExp('Show City site')), findsOneWidget);
+    await tester.tap(find.text('City site'));
+    await tester.pumpAndSettle();
+    expect(label(), 'Directions to City site');
+    expect(find.text('Nearest drop-off'), findsNothing);
     // Still tappable through the labelled wrapper.
-    await tester.tap(find.text('Directions').first);
+    await tester.tap(find.text('Directions'));
     await tester.pump();
     expect(h.launched, hasLength(1));
     handle.dispose();
@@ -643,10 +708,16 @@ void main() {
 
   testWidgets('drop-off at the exact user position renders the map without '
       'error', (tester) async {
-    final h = _Harness(drops: [
-      _drop('Right here', 0,
-          lat: _home.point.latitude, lng: _home.point.longitude),
-    ]);
+    final h = _Harness(
+      drops: [
+        _drop(
+          'Right here',
+          0,
+          lat: _home.point.latitude,
+          lng: _home.point.longitude,
+        ),
+      ],
+    );
     await _pump(tester, h, 'battery_lithium');
     expect(tester.takeException(), isNull);
     expect(find.byType(FlutterMap), findsOneWidget);
@@ -672,14 +743,19 @@ void main() {
   });
 
   group('rules without a drop-off concept (empty osmFilter)', () {
-    testWidgets('skip the places section: no location, no map, no empty card',
-        (tester) async {
+    testWidgets('skip the places section: no location, no map, no empty card', (
+      tester,
+    ) async {
       final h = _Harness(drops: [_drop('Should not show', 100)]);
       await _pump(tester, h, 'glass_container');
 
       final rule = loadRuleBook().byId('glass_container')!;
       expect(rule.osmFilter, isEmpty);
-      expect(find.text(rule.guidance), findsOneWidget);
+      expect(
+        find.text(splitFirstSentence(rule.guidance).first),
+        findsOneWidget,
+      );
+      expect(find.text('How to sort it at home'), findsOneWidget);
       expect(find.text('No drop-off found nearby'), findsNothing);
       expect(find.text('Open city waste site'), findsNothing);
       expect(find.byType(FlutterMap), findsNothing);
@@ -687,13 +763,15 @@ void main() {
       expect(find.byType(LoadingRow), findsNothing);
       expect(h.repo.calls, isEmpty);
       expect(h.locationReads, 0);
-      // Recycling is a real diversion: the normal footer.
-      expect(find.text('Mark done'), findsOneWidget);
+      // Recycling is a real diversion: its own completion button.
+      expect(find.text('I sorted it'), findsOneWidget);
+      expect(find.text('I dropped it off'), findsNothing);
       expect(find.text('Got it'), findsNothing);
     });
 
-    testWidgets('a rule with an osmFilter still asks for places',
-        (tester) async {
+    testWidgets('a rule with an osmFilter still asks for places', (
+      tester,
+    ) async {
       final h = _Harness(drops: [_drop('Spot', 100)]);
       await _pump(tester, h, 'battery_lithium');
       expect(h.repo.calls, hasLength(1));
@@ -702,15 +780,19 @@ void main() {
   });
 
   group('trash-bound rules (divertsFromTrash: false)', () {
-    testWidgets('footer reads Got it, not Mark done', (tester) async {
+    testWidgets('footer reads Got it, not a completion button', (tester) async {
       final h = _Harness();
       await _pump(tester, h, 'battery_alkaline');
-      expect(loadRuleBook().byId('battery_alkaline')!.divertsFromTrash, isFalse);
+      expect(
+        loadRuleBook().byId('battery_alkaline')!.divertsFromTrash,
+        isFalse,
+      );
       expect(find.text('Got it'), findsOneWidget);
-      expect(find.text('Mark done'), findsNothing);
+      expect(find.text('I dropped it off'), findsNothing);
+      expect(find.text('I sorted it'), findsNothing);
     });
 
-    testWidgets('Got it logs nothing and shows no "Marked done" toast', (
+    testWidgets('Got it logs nothing and shows no confirmation toast', (
       tester,
     ) async {
       final h = _Harness();
@@ -719,7 +801,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
       expect(h.diversions.logged, isEmpty);
-      expect(find.text('Marked done'), findsNothing);
+      expect(find.byType(SnackBar), findsNothing);
       expect(tester.takeException(), isNull);
     });
 
@@ -732,20 +814,22 @@ void main() {
       tester.view.devicePixelRatio = 3;
       addTearDown(tester.view.reset);
       final navKey = GlobalKey<NavigatorState>();
-      await tester.pumpWidget(ProviderScope(
-        overrides: h.overrides,
-        child: MaterialApp(
-          navigatorKey: navKey,
-          theme: buildTheme(),
-          home: const Scaffold(body: Text('Underlay page')),
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: h.overrides,
+          child: MaterialApp(
+            navigatorKey: navKey,
+            theme: buildTheme(),
+            home: const Scaffold(body: Text('Underlay page')),
+          ),
         ),
-      ));
-      navKey.currentState!.push(MaterialPageRoute<void>(
-        builder: (_) => TossScreen(
-          ruleId: 'hangers',
-          onDone: () async => done++,
+      );
+      navKey.currentState!.push(
+        MaterialPageRoute<void>(
+          builder: (_) =>
+              TossScreen(ruleId: 'hangers', onDone: () async => done++),
         ),
-      ));
+      );
       await tester.pumpAndSettle();
       await tester.tap(find.text('Got it'));
       await tester.pumpAndSettle();
@@ -759,7 +843,7 @@ void main() {
     ) async {
       final h = _Harness(drops: [_drop('Spot', 300)]);
       await _pump(tester, h, 'battery_lithium');
-      await tester.tap(find.text('Mark done'));
+      await tester.tap(find.text('I dropped it off'));
       await tester.pumpAndSettle();
       expect(h.diversions.logged.map((e) => (e.tier, e.rule.id)), [
         (Tier.toss, 'battery_lithium'),
@@ -767,16 +851,16 @@ void main() {
     });
 
     testWidgets('cooking oil (guidance allows a drop-off) still counts: places '
-        'and Mark done', (tester) async {
+        'and I dropped it off', (tester) async {
       final h = _Harness(drops: [_drop('Oil depot', 300)]);
       await _pump(tester, h, 'cooking_oil');
-      expect(find.text('Mark done'), findsOneWidget);
+      expect(find.text('I dropped it off'), findsOneWidget);
       expect(find.text('Got it'), findsNothing);
       expect(find.text('Oil depot'), findsOneWidget);
     });
   });
 
-  group('Mark done goes to the Scan tab root', () {
+  group('Completion goes to the Scan tab root', () {
     testWidgets('from /scan -> /result -> /toss, Result is gone too', (
       tester,
     ) async {
@@ -786,17 +870,19 @@ void main() {
       tester.view.physicalSize = const Size(390 * 3, 844 * 3);
       tester.view.devicePixelRatio = 3;
       addTearDown(tester.view.reset);
-      await tester.pumpWidget(ProviderScope(
-        overrides: h.overrides,
-        child: MaterialApp.router(theme: buildTheme(), routerConfig: router),
-      ));
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: h.overrides,
+          child: MaterialApp.router(theme: buildTheme(), routerConfig: router),
+        ),
+      );
       await tester.pumpAndSettle();
       router.push('/result');
       await tester.pumpAndSettle();
       router.push('/toss?rule=battery_lithium');
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Mark done'));
+      await tester.tap(find.text('I dropped it off'));
       await tester.pumpAndSettle();
 
       expect(find.byType(TossScreen), findsNothing);
@@ -812,10 +898,12 @@ void main() {
       tester.view.physicalSize = const Size(390 * 3, 844 * 3);
       tester.view.devicePixelRatio = 3;
       addTearDown(tester.view.reset);
-      await tester.pumpWidget(ProviderScope(
-        overrides: h.overrides,
-        child: MaterialApp.router(theme: buildTheme(), routerConfig: router),
-      ));
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: h.overrides,
+          child: MaterialApp.router(theme: buildTheme(), routerConfig: router),
+        ),
+      );
       await tester.pumpAndSettle();
       router.push('/result');
       await tester.pumpAndSettle();
@@ -828,6 +916,297 @@ void main() {
       expect(find.byKey(ScanScreen.shutterKey), findsOneWidget);
       expect(router.canPop(), isFalse);
       expect(h.diversions.logged, isEmpty);
+    });
+  });
+
+  group('splitFirstSentence', () {
+    test('splits after the first sentence', () {
+      final t = splitFirstSentence(
+        'Do not put these in trash. MassDEP says to tape the terminals.',
+      );
+      expect(t.first, 'Do not put these in trash.');
+      expect(t.rest, 'MassDEP says to tape the terminals.');
+    });
+
+    test('a single sentence has no rest', () {
+      final t = splitFirstSentence('Put it in the blue bin.');
+      expect(t.first, 'Put it in the blue bin.');
+      expect(t.rest, isEmpty);
+    });
+
+    test('abbreviations and dates do not end the sentence', () {
+      final t = splitFirstSentence(
+        'Take it to a depot, e.g. a retailer, by Nov. 1, 2022. Then relax.',
+      );
+      expect(t.first, startsWith('Take it to a depot, e.g. a retailer'));
+      expect(t.rest, 'Then relax.');
+      final us = splitFirstSentence('Ask the U.S. EPA. Then call 311.');
+      expect(us.first, 'Ask the U.S. EPA.');
+    });
+
+    test('every rule gives a non-empty tip', () {
+      for (final r in loadRuleBook().all) {
+        expect(splitFirstSentence(r.guidance).first, isNotEmpty, reason: r.id);
+      }
+    });
+  });
+
+  group('Good to know tip', () {
+    testWidgets('shows the first sentence; the rest is behind More details', (
+      tester,
+    ) async {
+      final rule = loadRuleBook().byId('battery_lithium')!;
+      final tip = splitFirstSentence(rule.guidance);
+      expect(tip.rest, isNotEmpty);
+      final h = _Harness(drops: [_drop('Spot', 300)]);
+      await _pump(tester, h, 'battery_lithium', height: 1400);
+
+      expect(find.text('Good to know'), findsOneWidget);
+      expect(find.text(tip.first), findsOneWidget);
+      expect(find.text(tip.rest), findsNothing);
+
+      await tester.tap(find.text('More details'));
+      await tester.pumpAndSettle();
+      expect(find.text(tip.rest), findsOneWidget);
+      expect(find.text('Hide details'), findsOneWidget);
+
+      await tester.tap(find.text('Hide details'));
+      await tester.pumpAndSettle();
+      expect(find.text(tip.rest), findsNothing);
+    });
+  });
+
+  group('hazard wording', () {
+    testWidgets('only hazardous rules say not to bin it', (tester) async {
+      await _pump(
+        tester,
+        _Harness(drops: [_drop('Spot', 300)]),
+        'battery_lithium',
+      );
+      expect(find.text("Don't put it in the bin"), findsOneWidget);
+
+      await _pump(tester, _Harness(drops: [_drop('Spot', 300)]), 'textile');
+      expect(find.text("Don't put it in the bin"), findsNothing);
+
+      await _pump(tester, _Harness(), 'glass_container');
+      expect(find.text("Don't put it in the bin"), findsNothing);
+
+      await _pump(tester, _Harness(), 'battery_alkaline');
+      expect(find.text("Don't put it in the bin"), findsNothing);
+    });
+
+    testWidgets('the extra reminder follows the setting, the core line does '
+        'not', (tester) async {
+      final rule = loadRuleBook().byId('battery_lithium')!;
+      await _pump(
+        tester,
+        _Harness(drops: [_drop('Spot', 300)]),
+        'battery_lithium',
+      );
+      expect(find.text(rule.hazard), findsOneWidget);
+
+      await _pump(
+        tester,
+        _Harness(
+          drops: [_drop('Spot', 300)],
+          settings: const AppSettings(showHazardNudges: false),
+        ),
+        'battery_lithium',
+      );
+      expect(find.text(rule.hazard), findsNothing);
+      expect(find.text("Don't put it in the bin"), findsOneWidget);
+    });
+  });
+
+  group('settings', () {
+    testWidgets('distances follow the unit setting', (tester) async {
+      final h = _Harness(
+        drops: [_drop('Near', 640), _drop('Far', 1130)],
+        settings: const AppSettings(units: DistanceUnit.metric),
+      );
+      await _pump(tester, h, 'battery_lithium');
+      expect(find.text('640 m'), findsOneWidget);
+      expect(find.text('1.1 km'), findsOneWidget);
+      expect(find.textContaining(' mi'), findsNothing);
+    });
+
+    testWidgets('shows the search radius in the chosen unit', (tester) async {
+      await _pump(tester, _Harness(drops: [_drop('Spot', 300)]), 'sharps');
+      expect(find.text('Within 6 mi'), findsOneWidget);
+
+      await _pump(
+        tester,
+        _Harness(
+          drops: [_drop('Spot', 300)],
+          settings: const AppSettings(
+            searchRadiusKm: 25,
+            units: DistanceUnit.metric,
+          ),
+        ),
+        'sharps',
+      );
+      expect(find.text('Within 25 km'), findsOneWidget);
+    });
+
+    testWidgets('the empty state names the radius that was searched', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        _Harness(settings: const AppSettings(searchRadiusKm: 5)),
+        'paint_oil',
+      );
+      expect(find.text('We looked within 3 mi.'), findsOneWidget);
+    });
+
+    testWidgets('changing the radius searches again', (tester) async {
+      final h = _Harness(drops: [_drop('Spot', 300)]);
+      await _pump(tester, h, 'battery_lithium');
+      expect(h.repo.calls, hasLength(1));
+      expect(find.text('Within 6 mi'), findsOneWidget);
+
+      ProviderScope.containerOf(tester.element(find.byType(TossScreen)))
+          .read(settingsProvider.notifier)
+          .setRadius(2);
+      await tester.pumpAndSettle();
+      expect(h.repo.calls, hasLength(2));
+      expect(find.text('Within 1 mi'), findsOneWidget);
+    });
+
+    testWidgets('no walking time is shown', (tester) async {
+      await _pump(
+        tester,
+        _Harness(drops: [_drop('Spot', 300)]),
+        'battery_lithium',
+      );
+      expect(find.textContaining('min walk'), findsNothing);
+      expect(find.textContaining(' min'), findsNothing);
+    });
+  });
+
+  group('layouts', () {
+    testWidgets('sorting at home: card, no map, I sorted it logs a diversion', (
+      tester,
+    ) async {
+      final h = _Harness();
+      await _pump(tester, h, 'glass_container');
+      expect(find.text('How to sort it at home'), findsOneWidget);
+      expect(find.text('This one can go in the trash'), findsNothing);
+      expect(find.byType(FlutterMap), findsNothing);
+      expect(find.text('Directions'), findsNothing);
+      await tester.tap(find.text('I sorted it'));
+      await tester.pumpAndSettle();
+      expect(h.diversions.logged.map((e) => (e.tier, e.rule.id)), [
+        (Tier.toss, 'glass_container'),
+      ]);
+    });
+
+    testWidgets('trash is fine: calm card, no map, nothing logged', (
+      tester,
+    ) async {
+      final h = _Harness();
+      await _pump(tester, h, 'battery_alkaline');
+      expect(find.text('This one can go in the trash'), findsOneWidget);
+      expect(find.text('How to sort it at home'), findsNothing);
+      expect(find.byType(FlutterMap), findsNothing);
+      await tester.tap(find.text('Got it'));
+      await tester.pumpAndSettle();
+      expect(h.diversions.logged, isEmpty);
+    });
+
+    testWidgets('layouts hold up at 320x568 with large text', (tester) async {
+      for (final id in ['battery_lithium', 'glass_container', 'hangers']) {
+        final h = _Harness(
+          drops: [
+            _drop('A drop-off with a rather long name indeed', 300),
+            _drop('Second', 500),
+            _drop('Third', 700),
+          ],
+        );
+        tester.view.physicalSize = const Size(320 * 3, 568 * 3);
+        tester.view.devicePixelRatio = 3;
+        addTearDown(tester.view.reset);
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: h.overrides,
+            child: MaterialApp(
+              theme: buildTheme(),
+              builder: (context, child) => MediaQuery(
+                data: MediaQuery.of(context)
+                    .copyWith(textScaler: const TextScaler.linear(1.3)),
+                child: child!,
+              ),
+              home: TossScreen(ruleId: id),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull, reason: id);
+        expect(find.byType(MarkDoneButton), findsOneWidget, reason: id);
+      }
+    });
+  });
+
+  group('haptics', () {
+    final calls = <String>[];
+
+    setUp(() {
+      calls.clear();
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+            if (call.method == 'HapticFeedback.vibrate') {
+              calls.add(call.arguments as String);
+            }
+            return null;
+          });
+    });
+
+    tearDown(() {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.platform, null);
+    });
+
+    testWidgets('a completed drop-off taps then confirms', (tester) async {
+      final h = _Harness(drops: [_drop('Spot', 300)]);
+      await _pump(tester, h, 'textile', onDone: () async {});
+      await tester.tap(find.text('I dropped it off'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(calls, [
+        'HapticFeedbackType.selectionClick',
+        'HapticFeedbackType.mediumImpact',
+      ]);
+    });
+
+    testWidgets('hazardous items get a tap but no success buzz', (
+      tester,
+    ) async {
+      final h = _Harness(drops: [_drop('Spot', 300)]);
+      await _pump(tester, h, 'battery_lithium', onDone: () async {});
+      await tester.tap(find.text('I dropped it off'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(calls, ['HapticFeedbackType.selectionClick']);
+    });
+
+    testWidgets('Directions taps; haptics off means silence', (tester) async {
+      final h = _Harness(drops: [_drop('Spot', 300)]);
+      await _pump(tester, h, 'textile');
+      await tester.tap(find.text('Directions'));
+      await tester.pump();
+      expect(calls, ['HapticFeedbackType.selectionClick']);
+
+      calls.clear();
+      final off = _Harness(
+        drops: [_drop('Spot', 300)],
+        settings: const AppSettings(haptics: false),
+      );
+      await _pump(tester, off, 'textile', onDone: () async {});
+      await tester.tap(find.text('Directions'));
+      await tester.tap(find.text('I dropped it off'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(calls, isEmpty);
     });
   });
 }

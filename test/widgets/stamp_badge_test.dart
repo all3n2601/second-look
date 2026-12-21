@@ -7,31 +7,40 @@ import 'package:second_look/theme/tokens.dart';
 import 'package:second_look/widgets/stamp_badge.dart';
 
 Widget _host(Widget child, {bool disableAnimations = false}) => MaterialApp(
-      home: MediaQuery(
-        data: MediaQueryData(disableAnimations: disableAnimations),
-        child: Scaffold(body: Center(child: child)),
-      ),
-    );
+  home: MediaQuery(
+    data: MediaQueryData(disableAnimations: disableAnimations),
+    child: Scaffold(body: Center(child: child)),
+  ),
+);
 
 double _scale(WidgetTester tester) {
-  final t = tester.widget<Transform>(find.descendant(
-      of: find.byType(StampBadge), matching: find.byKey(StampBadge.scaleKey)));
+  final t = tester.widget<Transform>(
+    find.descendant(
+      of: find.byType(StampBadge),
+      matching: find.byKey(StampBadge.scaleKey),
+    ),
+  );
   return t.transform.getMaxScaleOnAxis();
 }
 
 void main() {
   testWidgets('StampBadge shows USE, GIVE, TOSS labels', (tester) async {
-    for (final entry in {Tier.use: 'USE', Tier.give: 'GIVE', Tier.toss: 'TOSS'}
-        .entries) {
+    for (final entry in {
+      Tier.use: 'USE',
+      Tier.give: 'GIVE',
+      Tier.toss: 'TOSS',
+    }.entries) {
       await tester.pumpWidget(
-          _host(StampBadge(tier: entry.key, animate: false)));
+        _host(StampBadge(tier: entry.key, animate: false)),
+      );
       expect(find.text(entry.value), findsOneWidget);
     }
   });
 
   testWidgets('StampBadge uses display font weight 900', (tester) async {
     await tester.pumpWidget(
-        _host(const StampBadge(tier: Tier.use, animate: false)));
+      _host(const StampBadge(tier: Tier.use, animate: false)),
+    );
     final text = tester.widget<Text>(find.text('USE'));
     expect(text.style?.fontFamily, Tokens.displayFont);
     expect(text.style?.fontWeight, FontWeight.w900);
@@ -39,9 +48,14 @@ void main() {
 
   testWidgets('StampBadge at rest is rotated about -3 degrees', (tester) async {
     await tester.pumpWidget(
-        _host(const StampBadge(tier: Tier.give, animate: false)));
-    final t = tester.widget<Transform>(find.descendant(
-        of: find.byType(StampBadge), matching: find.byKey(StampBadge.rotateKey)));
+      _host(const StampBadge(tier: Tier.give, animate: false)),
+    );
+    final t = tester.widget<Transform>(
+      find.descendant(
+        of: find.byType(StampBadge),
+        matching: find.byKey(StampBadge.rotateKey),
+      ),
+    );
     // Rotation about z: m[0] = cos(a), m[1] = sin(a).
     final m = t.transform.storage;
     final angle = math.atan2(m[1], m[0]);
@@ -49,16 +63,19 @@ void main() {
   });
 
   testWidgets(
-      'StampBadge renders at full scale immediately when animations are disabled',
-      (tester) async {
-    await tester.pumpWidget(_host(const StampBadge(tier: Tier.use),
-        disableAnimations: true));
-    expect(_scale(tester), closeTo(1.0, 1e-6));
-    expect(tester.hasRunningAnimations, isFalse);
-  });
+    'StampBadge renders at full scale immediately when animations are disabled',
+    (tester) async {
+      await tester.pumpWidget(
+        _host(const StampBadge(tier: Tier.use), disableAnimations: true),
+      );
+      expect(_scale(tester), closeTo(1.0, 1e-6));
+      expect(tester.hasRunningAnimations, isFalse);
+    },
+  );
 
-  testWidgets('StampBadge scales down to 1.0 after 300 ms when animated',
-      (tester) async {
+  testWidgets('StampBadge scales down to 1.0 after 300 ms when animated', (
+    tester,
+  ) async {
     await tester.pumpWidget(_host(const StampBadge(tier: Tier.toss)));
     expect(_scale(tester), closeTo(1.9, 0.01));
     await tester.pump(const Duration(milliseconds: 150));
@@ -81,11 +98,15 @@ void main() {
   });
 
   testWidgets('small size renders a smaller badge than large', (tester) async {
-    await tester.pumpWidget(_host(const StampBadge(
-        tier: Tier.use, size: StampSize.small, animate: false)));
+    await tester.pumpWidget(
+      _host(
+        const StampBadge(tier: Tier.use, size: StampSize.small, animate: false),
+      ),
+    );
     final small = tester.getSize(find.byType(StampBadge));
     await tester.pumpWidget(
-        _host(const StampBadge(tier: Tier.use, animate: false)));
+      _host(const StampBadge(tier: Tier.use, animate: false)),
+    );
     final large = tester.getSize(find.byType(StampBadge));
     expect(small.width, lessThan(large.width));
   });

@@ -8,10 +8,14 @@ import 'features/give/list_item_screen.dart';
 import 'features/impact/impact_screen.dart';
 import 'features/result/result_args.dart';
 import 'features/result/result_screen.dart';
+import 'data/settings_repo.dart';
 import 'features/scan/scan_screen.dart';
+import 'features/settings/settings_screen.dart';
 import 'features/toss/toss_screen.dart';
 import 'features/use/use_screen.dart';
+import 'providers.dart';
 import 'theme/app_theme.dart';
+import 'widgets/pebble_tab_bar.dart';
 
 /// Builds the app router. Tests build their own with a different
 /// [initialLocation] / [initialExtra].
@@ -44,8 +48,12 @@ GoRouter buildRouter({String initialLocation = '/scan', Object? initialExtra}) {
           ),
         ],
       ),
-      // Full-screen routes: no bottom navigation. Tasks 9-13 replace the
-      // placeholder pages.
+      // Full-screen routes: no tab bar.
+      GoRoute(
+        path: '/settings',
+        parentNavigatorKey: rootNavigatorKey,
+        builder: (context, state) => const SettingsScreen(),
+      ),
       GoRoute(
         path: '/result',
         parentNavigatorKey: rootNavigatorKey,
@@ -94,6 +102,30 @@ final routerProvider = Provider<GoRouter>((ref) {
   return router;
 });
 
+/// Applies the user's text-size and reduce-motion settings on top of the
+/// platform's MediaQuery.
+MediaQueryData applyAccessibilitySettings(
+  MediaQueryData data,
+  AppSettings settings,
+) {
+  var out = data;
+  final factor = settings.textScale.factor;
+  if (factor != 1.0) {
+    out = out.copyWith(
+      textScaler: TextScaler.linear(data.textScaler.scale(1.0) * factor),
+    );
+  }
+  switch (settings.reduceMotion) {
+    case ReduceMotion.system:
+      break;
+    case ReduceMotion.on:
+      out = out.copyWith(disableAnimations: true);
+    case ReduceMotion.off:
+      out = out.copyWith(disableAnimations: false);
+  }
+  return out;
+}
+
 class SecondLookApp extends ConsumerWidget {
   const SecondLookApp({super.key});
 
@@ -103,46 +135,74 @@ class SecondLookApp extends ConsumerWidget {
       title: 'Second Look',
       theme: buildTheme(),
       routerConfig: ref.watch(routerProvider),
+      builder: (context, child) => Consumer(
+        builder: (context, ref, _) => MediaQuery(
+          data: applyAccessibilitySettings(
+            MediaQuery.of(context),
+            ref.watch(settingsProvider),
+          ),
+          child: child ?? const SizedBox.shrink(),
+        ),
+      ),
     );
   }
 }
 
-class AppShell extends ConsumerWidget {
+/// Tab shell: the active branch fills the screen and the floating pill tab
+/// bar sits over it. Branch screens see the bar's height added to their
+/// MediaQuery bottom padding, so SafeArea and default list padding already
+/// leave room for it.
+class AppShell extends StatelessWidget {
   const AppShell({super.key, required this.navigationShell});
 
   final StatefulNavigationShell navigationShell;
 
+  static const Key scanTabKey = ValueKey('tab-scan');
+  static const Key impactTabKey = ValueKey('tab-impact');
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    // Dark under the camera (Scan tab, camera showing); light everywhere else.
-    final dark =
-        navigationShell.currentIndex == 0 && ref.watch(cameraBackdropProvider);
-    final theme = Theme.of(context);
+  Widget build(BuildContext context) {
+    final mq = MediaQuery.of(context);
+    final inset = PebbleFloatingTabBar.clearance;
     return Scaffold(
-      body: navigationShell,
-      bottomNavigationBar: Theme(
-        data: dark
-            ? theme.copyWith(navigationBarTheme: cameraNavTheme())
-            : theme,
-        child: NavigationBar(
-          selectedIndex: navigationShell.currentIndex,
-          onDestinationSelected: (index) => navigationShell.goBranch(
-            index,
-            initialLocation: index == navigationShell.currentIndex,
+      resizeToAvoidBottomInset: false,
+      body: Stack(
+        children: [
+          Positioned.fill(
+            child: MediaQuery(
+              data: mq.copyWith(
+                padding: mq.padding.copyWith(bottom: mq.padding.bottom + inset),
+              ),
+              child: navigationShell,
+            ),
           ),
-          destinations: const [
-            NavigationDestination(
-              icon: Icon(Icons.camera_alt_outlined),
-              selectedIcon: Icon(Icons.camera_alt),
-              label: 'Scan',
+          Positioned(
+            left: 50,
+            right: 50,
+            bottom: mq.padding.bottom + PebbleFloatingTabBar.bottomGap,
+            child: PebbleFloatingTabBar(
+              currentIndex: navigationShell.currentIndex,
+              onTap: (index) => navigationShell.goBranch(
+                index,
+                initialLocation: index == navigationShell.currentIndex,
+              ),
+              items: const [
+                PebbleTabItem(
+                  key: scanTabKey,
+                  label: 'Scan',
+                  icon: Icons.photo_camera_outlined,
+                  selectedIcon: Icons.photo_camera_rounded,
+                ),
+                PebbleTabItem(
+                  key: impactTabKey,
+                  label: 'My impact',
+                  icon: Icons.eco_outlined,
+                  selectedIcon: Icons.eco_rounded,
+                ),
+              ],
             ),
-            NavigationDestination(
-              icon: Icon(Icons.insights_outlined),
-              selectedIcon: Icon(Icons.insights),
-              label: 'Impact',
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

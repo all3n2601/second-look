@@ -120,10 +120,19 @@ class ListingRepo {
   const ListingRepo(
     this.store, {
     this.photoPreparer = preparePhotoOffUiIsolate,
+    this.defaultRadiusMeters = kDefaultNearbyRadiusMeters,
+    this.includeDemo = true,
   });
 
   final ListingStore store;
   final PhotoPreparer photoPreparer;
+
+  /// Search radius used when [nearby] is not given one (Settings > "Search
+  /// distance").
+  final double defaultRadiusMeters;
+
+  /// False hides seeded demo rows ([Listing.isDemo]) from [nearby].
+  final bool includeDemo;
 
   /// Open listings of [categoryId] near the point, nearest first. Returns `[]`
   /// when the board cannot be reached, so the screen shows its empty state.
@@ -131,7 +140,7 @@ class ListingRepo {
     required String categoryId,
     required double lat,
     required double lng,
-    double radiusMeters = kDefaultNearbyRadiusMeters,
+    double? radiusMeters,
   }) async {
     try {
       final found = await store
@@ -139,10 +148,13 @@ class ListingRepo {
             categoryId: categoryId,
             lat: lat,
             lng: lng,
-            radiusMeters: radiusMeters,
+            radiusMeters: radiusMeters ?? defaultRadiusMeters,
           )
           .timeout(kListingTimeout);
-      return [...found]..sort(
+      return [
+        for (final l in found)
+          if (includeDemo || !l.isDemo) l,
+      ]..sort(
         (a, b) => (a.distanceMeters ?? double.infinity).compareTo(
           b.distanceMeters ?? double.infinity,
         ),
@@ -175,9 +187,7 @@ class ListingRepo {
       try {
         final jpeg = await photoPreparer(photo);
         if (jpeg == null) throw const FormatException('not an image');
-        photoUrl = await store
-            .uploadPhoto(jpeg)
-            .timeout(kListingTimeout);
+        photoUrl = await store.uploadPhoto(jpeg).timeout(kListingTimeout);
       } catch (_) {
         photoUrl = null;
         photoSkipped = true;

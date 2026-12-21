@@ -9,8 +9,10 @@ import 'package:latlong2/latlong.dart';
 import 'package:second_look/app.dart';
 import 'package:second_look/core/disposal_rules.dart';
 import 'package:second_look/core/models.dart';
+import 'package:second_look/core/units.dart';
 import 'package:second_look/data/diversion_repo.dart';
 import 'package:second_look/data/scan_cache.dart';
+import 'package:second_look/data/settings_repo.dart';
 import 'package:second_look/features/give/give_screen.dart';
 import 'package:second_look/features/impact/impact_screen.dart';
 import 'package:second_look/features/scan/camera_gateway.dart';
@@ -19,7 +21,7 @@ import 'package:second_look/features/toss/toss_screen.dart';
 import 'package:second_look/features/use/use_screen.dart';
 import 'package:second_look/providers.dart';
 import 'package:second_look/theme/app_theme.dart';
-import 'package:second_look/widgets/stamp_badge.dart';
+import 'package:second_look/widgets/widgets.dart';
 
 import '../support/fakes.dart';
 import '../support/load_fonts.dart';
@@ -69,6 +71,7 @@ Future<void> _pumpImpact(
   DiversionSummary summary, {
   double width = 390,
   double textScale = 1,
+  AppSettings settings = const AppSettings(units: DistanceUnit.metric),
 }) async {
   tester.view.physicalSize = Size(width * 3, 844 * 3);
   tester.view.devicePixelRatio = 3;
@@ -76,14 +79,14 @@ Future<void> _pumpImpact(
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
+        initialSettingsProvider.overrideWithValue(settings),
         diversionSummaryProvider.overrideWith((ref) async => summary),
       ],
       child: MaterialApp(
         theme: buildTheme(),
         builder: (context, child) => MediaQuery(
-          data: MediaQuery.of(
-            context,
-          ).copyWith(textScaler: TextScaler.linear(textScale)),
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: TextScaler.linear(textScale)),
           child: child!,
         ),
         home: const ImpactScreen(),
@@ -93,14 +96,15 @@ Future<void> _pumpImpact(
   await tester.pumpAndSettle();
 }
 
-double _width(WidgetTester tester, String key) =>
-    tester.getSize(find.byKey(ValueKey(key))).width;
+/// The text of the keyed total (a count-up, so read it after settling).
+String _total(WidgetTester tester) =>
+    tester.widget<Text>(find.byKey(const ValueKey('impact-total'))).data!;
 
 void main() {
   setUpAll(loadAppFonts);
 
   group('ImpactScreen', () {
-    testWidgets('shows per-tier counts, totals and the metric line', (
+    testWidgets('shows the headline, per-tier counts, weight, CO2 and metric', (
       tester,
     ) async {
       await _pumpImpact(
@@ -115,9 +119,9 @@ void main() {
           scanned: 11,
         ),
       );
-      expect(find.text('23'), findsOneWidget);
-      expect(find.text('items diverted'), findsOneWidget);
-      for (final t in ['Use', 'Give', 'Toss']) {
+      expect(find.text('You kept 23 things out of the trash'), findsOneWidget);
+      expect(_total(tester), '23');
+      for (final t in ['Used', 'Given', 'Tossed right']) {
         expect(find.text(t), findsOneWidget);
       }
       expect(find.text('6'), findsOneWidget);
@@ -126,43 +130,72 @@ void main() {
       expect(find.text('8.4 kg'), findsOneWidget);
       expect(find.text('kept out of the trash'), findsOneWidget);
       expect(find.text('21 kg'), findsOneWidget);
-      expect(find.text('CO₂e avoided (estimate)'), findsOneWidget);
+      expect(find.text('CO₂ saved (rough estimate)'), findsOneWidget);
       expect(
         find.text('9 of 11 hazardous items scanned went to a drop-off'),
         findsOneWidget,
       );
       expect(find.byKey(const ValueKey('impact-meter')), findsOneWidget);
-      // 23 stamps, one per item.
-      expect(find.byType(StampBadge), findsNWidgets(23));
+      expect(find.byType(PebbleRing), findsOneWidget);
+      // No stamps any more.
+      expect(find.byKey(const ValueKey('impact-stamps')), findsNothing);
     });
 
-    testWidgets('tier bar widths grow with counts and stay visible', (
+    testWidgets('singular headline for one item', (tester) async {
+      await _pumpImpact(tester, _summary(use: 1));
+      expect(find.text('You kept 1 thing out of the trash'), findsOneWidget);
+    });
+
+    testWidgets('weight follows the units setting', (tester) async {
+      await _pumpImpact(
+        tester,
+        _summary(use: 2, kg: 8.44, co2e: 21.3),
+        settings: const AppSettings(units: DistanceUnit.imperial),
+      );
+      expect(
+        find.text(formatWeight(8.44, DistanceUnit.imperial)),
+        findsOneWidget,
+      );
+      expect(find.text('19 lb'), findsOneWidget);
+      expect(find.text('47 lb'), findsOneWidget); // 21.3 kg
+      expect(find.textContaining(' kg'), findsNothing);
+    });
+
+    testWidgets('CO2 estimate is hidden when Settings turns it off', (
       tester,
     ) async {
-      await _pumpImpact(tester, _summary(use: 1, give: 5, toss: 12));
-      final use = _width(tester, 'tier-use');
-      final give = _width(tester, 'tier-give');
-      final toss = _width(tester, 'tier-toss');
-      expect(use, greaterThanOrEqualTo(48));
-      expect(give, greaterThan(use));
-      expect(toss, greaterThan(give));
+      await _pumpImpact(
+        tester,
+        _summary(use: 2, kg: 8.44, co2e: 21.3),
+        settings: const AppSettings(units: DistanceUnit.metric, showCo2: false),
+      );
+      expect(find.byKey(const ValueKey('impact-kg')), findsOneWidget);
+      expect(find.byKey(const ValueKey('impact-co2e')), findsNothing);
+      expect(find.textContaining('CO₂'), findsNothing);
     });
 
-    testWidgets('zero tiers are hidden from the bar', (tester) async {
+    testWidgets('all three tier tiles always show, zero included', (
+      tester,
+    ) async {
       await _pumpImpact(tester, _summary(toss: 3));
-      expect(find.byKey(const ValueKey('tier-toss')), findsOneWidget);
-      expect(find.byKey(const ValueKey('tier-use')), findsNothing);
-      expect(find.byKey(const ValueKey('tier-give')), findsNothing);
+      for (final t in ['use', 'give', 'toss']) {
+        expect(find.byKey(ValueKey('tier-$t')), findsOneWidget);
+      }
+      expect(find.text('3'), findsWidgets);
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('tier-use')),
+          matching: find.text('0'),
+        ),
+        findsOneWidget,
+      );
     });
 
     testWidgets('metric: more sent than scanned drops the "of Y" form', (
       tester,
     ) async {
       await _pumpImpact(tester, _summary(toss: 3, sent: 3, scanned: 2));
-      expect(
-        find.text('3 hazardous items sent to a drop-off'),
-        findsOneWidget,
-      );
+      expect(find.text('3 hazardous items sent to a drop-off'), findsOneWidget);
       expect(find.byKey(const ValueKey('impact-meter')), findsNothing);
       expect(find.textContaining('scanned'), findsNothing);
     });
@@ -173,7 +206,9 @@ void main() {
       expect(find.byKey(const ValueKey('impact-meter')), findsNothing);
     });
 
-    testWidgets('metric: equal sent and scanned reads "X of X"', (tester) async {
+    testWidgets('metric: equal sent and scanned reads "X of X"', (
+      tester,
+    ) async {
       await _pumpImpact(tester, _summary(toss: 2, sent: 2, scanned: 2));
       expect(
         find.text('2 of 2 hazardous items scanned went to a drop-off'),
@@ -181,53 +216,16 @@ void main() {
       );
     });
 
-    testWidgets('stamp sheet caps at 60 and notes the rest', (tester) async {
+    testWidgets('the total is exact for large counts', (tester) async {
       await _pumpImpact(tester, _summary(toss: 70));
-      expect(find.byType(StampBadge), findsNWidgets(kMaxStamps));
-      expect(find.text('+10 more'), findsOneWidget);
-      expect(
-        tester.widget<Text>(find.byKey(const ValueKey('impact-total'))).data,
-        '70',
-      );
-    });
-
-    testWidgets('stamps run oldest to newest and the dropped ones are oldest', (
-      tester,
-    ) async {
-      // 10 oldest USE (dropped), then 25 GIVE, then 5 TOSS, then 30 USE.
-      final history = [
-        for (var i = 0; i < 10; i++) Tier.use,
-        for (var i = 0; i < 25; i++) Tier.give,
-        for (var i = 0; i < 5; i++) Tier.toss,
-        for (var i = 0; i < 30; i++) Tier.use,
-      ];
-      await _pumpImpact(
-        tester,
-        _summary(use: 40, give: 25, toss: 5, history: history),
-      );
-      final shown = [
-        for (final b in tester.widgetList<StampBadge>(find.byType(StampBadge)))
-          b.tier,
-      ];
-      expect(shown, history.sublist(10));
-      expect(find.text('+10 more'), findsOneWidget);
-      // The newest stamp is last in reading order.
-      final first = tester.getTopLeft(find.byType(StampBadge).first);
-      final last = tester.getTopLeft(find.byType(StampBadge).last);
-      expect(last.dy > first.dy || last.dx > first.dx, isTrue);
+      expect(_total(tester), '70');
     });
 
     testWidgets('tiny kg never reads 0.0', (tester) async {
       await _pumpImpact(tester, _summary(toss: 1, kg: 0.01, co2e: 0.003));
       expect(find.text('0.0 kg'), findsNothing);
       expect(find.text('0.01 kg'), findsOneWidget);
-      expect(find.text('<0.01 kg'), findsOneWidget); // co2e tile
-    });
-
-    testWidgets('exactly 60 stamps shows no "+N more" note', (tester) async {
-      await _pumpImpact(tester, _summary(toss: 60));
-      expect(find.byType(StampBadge), findsNWidgets(60));
-      expect(find.byKey(const ValueKey('impact-stamps-more')), findsNothing);
+      expect(find.text('<0.01 kg'), findsOneWidget); // CO2 stat
     });
 
     testWidgets('empty state invites a scan, and the button goes to /scan', (
@@ -239,10 +237,7 @@ void main() {
       final router = GoRouter(
         initialLocation: '/impact',
         routes: [
-          GoRoute(
-            path: '/impact',
-            builder: (_, _) => const ImpactScreen(),
-          ),
+          GoRoute(path: '/impact', builder: (_, _) => const ImpactScreen()),
           GoRoute(path: '/scan', builder: (_, _) => const Text('scan page')),
         ],
       );
@@ -256,17 +251,65 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text('Nothing yet'), findsOneWidget);
+      expect(find.text('Nothing here yet'), findsOneWidget);
+      expect(find.byKey(const ValueKey('impact-empty')), findsOneWidget);
       expect(
-        find.text("Scan something you're about to throw out."),
+        find.textContaining("Scan something you're about to throw out"),
         findsOneWidget,
       );
       expect(find.byKey(const ValueKey('impact-total')), findsNothing);
-      final button = find.widgetWithText(FilledButton, 'Scan item');
+      final button = find.widgetWithText(PebbleButton, 'Scan something');
       expect(tester.getSize(button).height, greaterThanOrEqualTo(48));
       await tester.tap(button);
       await tester.pumpAndSettle();
       expect(find.text('scan page'), findsOneWidget);
+    });
+
+    testWidgets('the header has a gear (Settings) and an About button', (
+      tester,
+    ) async {
+      await _pumpImpact(tester, _summary(use: 1));
+      expect(find.byKey(PebbleGearButton.buttonKey), findsOneWidget);
+      expect(find.byKey(const ValueKey('about-button')), findsOneWidget);
+      for (final k in [
+        PebbleGearButton.buttonKey,
+        const ValueKey('about-button'),
+      ]) {
+        final size = tester.getSize(find.byKey(k));
+        expect(size.width, greaterThanOrEqualTo(44));
+        expect(size.height, greaterThanOrEqualTo(44));
+      }
+    });
+
+    testWidgets('the gear opens /settings', (tester) async {
+      tester.view.physicalSize = const Size(390 * 3, 844 * 3);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      final router = GoRouter(
+        initialLocation: '/impact',
+        routes: [
+          GoRoute(path: '/impact', builder: (_, _) => const ImpactScreen()),
+          GoRoute(
+            path: '/settings',
+            builder: (_, _) => const Text('settings page'),
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            diversionSummaryProvider.overrideWith(
+              (ref) async => const DiversionSummary.empty(),
+            ),
+          ],
+          child: MaterialApp.router(theme: buildTheme(), routerConfig: router),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(PebbleGearButton.buttonKey));
+      await tester.pumpAndSettle();
+      expect(find.text('settings page'), findsOneWidget);
     });
 
     testWidgets('error state offers a retry', (tester) async {
@@ -293,24 +336,40 @@ void main() {
       expect(find.byKey(const ValueKey('impact-total')), findsOneWidget);
     });
 
-    testWidgets('does not overflow at 320 wide with large text', (
+    for (final (width, scale) in [(320.0, 1.5), (320.0, 1.0), (390.0, 1.3)]) {
+      testWidgets('does not overflow at $width wide, text x$scale', (
+        tester,
+      ) async {
+        await _pumpImpact(
+          tester,
+          _summary(
+            use: 1,
+            give: 1,
+            toss: 120,
+            kg: 1234.5,
+            co2e: 98765,
+            sent: 40,
+            scanned: 50,
+          ),
+          width: width,
+          textScale: scale,
+          settings: const AppSettings(units: DistanceUnit.imperial),
+        );
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    testWidgets('empty and error states do not overflow when small and large', (
       tester,
     ) async {
       await _pumpImpact(
         tester,
-        _summary(
-          use: 1,
-          give: 1,
-          toss: 120,
-          kg: 1234.5,
-          co2e: 98765,
-          sent: 40,
-          scanned: 50,
-        ),
+        const DiversionSummary.empty(),
         width: 320,
         textScale: 1.5,
       );
       expect(tester.takeException(), isNull);
+      expect(find.text('Nothing here yet'), findsOneWidget);
     });
 
     testWidgets('exposes one semantic summary of the numbers', (tester) async {
@@ -327,6 +386,23 @@ void main() {
         find.bySemanticsLabel(RegExp(r'CO2e avoided, an estimate')),
         findsOneWidget,
       );
+      handle.dispose();
+    });
+
+    testWidgets('the semantic summary leaves out CO2 when it is hidden', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await _pumpImpact(
+        tester,
+        _summary(use: 2, kg: 2, co2e: 3),
+        settings: const AppSettings(units: DistanceUnit.metric, showCo2: false),
+      );
+      expect(
+        find.bySemanticsLabel(RegExp(r'Impact\. 2 items diverted')),
+        findsOneWidget,
+      );
+      expect(find.bySemanticsLabel(RegExp(r'CO2e')), findsNothing);
       handle.dispose();
     });
   });
@@ -352,7 +428,18 @@ void main() {
     });
   });
 
-  group('Mark done logs a diversion', () {
+  group('formatImpactWeight', () {
+    test('uses the unit, and keeps tiny non-zero amounts readable', () {
+      expect(formatImpactWeight(8.44, DistanceUnit.metric), '8.4 kg');
+      expect(formatImpactWeight(8.44, DistanceUnit.imperial), '19 lb');
+      expect(formatImpactWeight(0.01, DistanceUnit.metric), '0.01 kg');
+      expect(formatImpactWeight(0.001, DistanceUnit.metric), '<0.01 kg');
+      expect(formatImpactWeight(0.03, DistanceUnit.imperial), '0.07 lb');
+      expect(formatImpactWeight(0, DistanceUnit.metric), '0.0 kg');
+    });
+  });
+
+  group('Completing an action logs a diversion', () {
     Future<void> pumpScreen(
       WidgetTester tester,
       InMemoryDiversionRepo repo,
@@ -384,8 +471,12 @@ void main() {
       tester,
     ) async {
       final repo = InMemoryDiversionRepo();
-      await pumpScreen(tester, repo, const TossScreen(ruleId: 'battery_lithium'));
-      await tester.tap(find.text('Mark done'));
+      await pumpScreen(
+        tester,
+        repo,
+        const TossScreen(ruleId: 'battery_lithium'),
+      );
+      await tester.tap(find.text('I dropped it off'));
       await tester.pumpAndSettle();
       expect(repo.logged, hasLength(1));
       expect(repo.logged.single.tier, Tier.toss);
@@ -396,10 +487,10 @@ void main() {
       final gate = Completer<void>();
       final repo = _GatedRepo(gate.future);
       await pumpScreen(tester, repo, const GiveScreen(scan: food));
-      await tester.tap(find.text('Mark done'));
+      await tester.tap(find.text('I gave it away'));
       await tester.pump();
       // A second tap while the first is in flight must not double-log.
-      await tester.tap(find.text('Mark done'), warnIfMissed: false);
+      await tester.tap(find.text('I gave it away'), warnIfMissed: false);
       await tester.pump();
       gate.complete();
       await tester.pumpAndSettle();
@@ -411,7 +502,7 @@ void main() {
     testWidgets('on Use logs a use diversion', (tester) async {
       final repo = InMemoryDiversionRepo();
       await pumpScreen(tester, repo, const UseScreen(scan: food));
-      await tester.tap(find.text('Mark done'));
+      await tester.tap(find.text(kUsedItLabel));
       await tester.pumpAndSettle();
       expect(repo.logged, hasLength(1));
       expect(repo.logged.single.tier, Tier.use);
@@ -432,10 +523,10 @@ void main() {
         reusable: false,
       );
       await pumpScreen(tester, repo, const UseScreen(scan: mystery));
-      await tester.tap(find.text('Mark done'));
+      await tester.tap(find.text(kUsedItLabel));
       await tester.pumpAndSettle();
       expect(repo.logged, isEmpty);
-      expect(find.text('Marked done'), findsOneWidget);
+      expect(find.text(kUsedItToast), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
@@ -451,7 +542,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Mark done'));
+      await tester.tap(find.text('I dropped it off'));
       await tester.pumpAndSettle();
       expect(find.text("Couldn't save that. Try again."), findsOneWidget);
     });
@@ -466,7 +557,7 @@ void main() {
         repo,
         TossScreen(ruleId: 'battery_lithium', onDone: () async => calls++),
       );
-      await tester.tap(find.text('Mark done'));
+      await tester.tap(find.text('I dropped it off'));
       await tester.pumpAndSettle();
       expect(calls, 1);
       expect(repo.logged, isEmpty);
@@ -488,31 +579,30 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text('Nothing yet'), findsOneWidget);
+      expect(find.text('Nothing here yet'), findsOneWidget);
 
       await container.read(diversionLoggerProvider)(
         Tier.toss,
         _rule('battery_lithium'),
       );
       await tester.pumpAndSettle();
-      expect(find.text('Nothing yet'), findsNothing);
+      expect(find.text('Nothing here yet'), findsNothing);
       expect(find.byKey(const ValueKey('impact-total')), findsOneWidget);
       expect(find.text('1'), findsWidgets);
-      expect(
-        find.text('1 hazardous item sent to a drop-off'),
-        findsOneWidget,
-      );
+      expect(find.text('1 hazardous item sent to a drop-off'), findsOneWidget);
 
       await container.read(diversionLoggerProvider)(
         Tier.use,
         _rule('food_scraps'),
       );
       await tester.pumpAndSettle();
-      expect(tester.widget<Text>(find.byKey(const ValueKey('impact-total'))).data,
-          '2');
+      expect(
+        tester.widget<Text>(find.byKey(const ValueKey('impact-total'))).data,
+        '2',
+      );
     });
 
-    testWidgets('Mark done from /toss updates the Impact tab in the app', (
+    testWidgets('Finishing on /toss updates the My impact tab in the app', (
       tester,
     ) async {
       tester.view.physicalSize = const Size(390 * 3, 844 * 3);
@@ -523,25 +613,30 @@ void main() {
       addTearDown(router.dispose);
       await tester.pumpWidget(
         ProviderScope(
-          overrides: [
-            ..._base(repo),
-            routerProvider.overrideWithValue(router),
-          ],
+          overrides: [..._base(repo), routerProvider.overrideWithValue(router)],
           child: const SecondLookApp(),
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text('Nothing yet'), findsOneWidget);
+      expect(find.text('Nothing here yet'), findsOneWidget);
 
       router.push('/toss?rule=battery_lithium');
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Mark done'));
+      await tester.tap(find.text('I dropped it off'));
       await tester.pumpAndSettle();
 
-      // Mark done lands on the Scan tab root, not back on a Result screen.
+      // Finishing lands on the Scan tab root, not back on a Result screen.
       expect(find.byType(TossScreen), findsNothing);
       expect(find.byKey(ScanScreen.shutterKey), findsOneWidget);
-      await tester.tap(find.text('Impact'));
+      // The confirmation toast floats over the tab bar until it times out.
+      await tester.pump(const Duration(seconds: 6));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(
+          of: find.byType(PebbleFloatingTabBar),
+          matching: find.text('My impact'),
+        ),
+      );
       await tester.pumpAndSettle();
 
       expect(find.byKey(const ValueKey('impact-total')), findsOneWidget);
@@ -557,6 +652,9 @@ class _FailingRepo implements DiversionRepo {
 
   @override
   Future<DiversionSummary> summary() async => throw StateError('disk full');
+
+  @override
+  Future<void> clearAll() async => throw StateError('disk full');
 }
 
 /// Holds every [log] open until [gate] completes.

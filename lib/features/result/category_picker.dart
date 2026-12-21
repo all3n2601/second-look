@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../../core/disposal_rules.dart';
 import '../../core/models.dart';
 import '../../theme/tokens.dart';
+import '../../widgets/widgets.dart';
+import '../shared/kind_icon.dart';
 
 /// Case-insensitive search over a rule's name and id. Every word of [query]
 /// must appear somewhere in them, in any order. A blank query matches all.
@@ -21,14 +23,14 @@ const _groups = <(ItemKind, String)>[
   (ItemKind.object, 'Household items'),
 ];
 
-Color _kindColor(ItemKind kind) => switch (kind) {
-  ItemKind.hazardous => Tokens.toss,
-  ItemKind.food => Tokens.use,
-  ItemKind.object || ItemKind.unknown => Tokens.give,
+Color _kindTint(ItemKind kind) => switch (kind) {
+  ItemKind.hazardous => Tokens.tossTint,
+  ItemKind.food => Tokens.useTint,
+  ItemKind.object || ItemKind.unknown => Tokens.giveTint,
 };
 
-/// Search field plus the rules grouped by kind. Not scrollable itself: place
-/// it inside a scrolling parent.
+/// Search field plus the rules grouped by kind, each with an emoji tile. Not
+/// scrollable itself: place it inside a scrolling parent.
 class CategoryPicker extends StatefulWidget {
   const CategoryPicker({super.key, required this.rules, required this.onPick});
 
@@ -56,62 +58,38 @@ class _CategoryPickerState extends State<CategoryPicker> {
     for (final (kind, label) in _groups) {
       final inGroup = matches.where((r) => r.kind == kind).toList();
       if (inGroup.isEmpty) continue;
-      children
-        ..add(_GroupHeading(label: label))
-        ..add(const SizedBox(height: 8));
+      children.add(
+        PebbleSectionHeader(
+          label,
+          padding: const EdgeInsets.fromLTRB(4, 14, 4, 8),
+        ),
+      );
       for (final rule in inGroup) {
         children
           ..add(_RuleRow(rule: rule, onTap: () => widget.onPick(rule)))
           ..add(const SizedBox(height: 8));
       }
-      children.add(const SizedBox(height: 4));
     }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        TextField(
-          key: const ValueKey('picker-search'),
+        _SearchField(
           controller: _controller,
-          textInputAction: TextInputAction.search,
-          autocorrect: false,
-          enableSuggestions: false,
           onChanged: (v) => setState(() => _query = v),
-          style: const TextStyle(
-            fontFamily: Tokens.bodyFont,
-            fontSize: 15,
-            color: Tokens.ink,
-          ),
-          decoration: InputDecoration(
-            hintText: 'Search items',
-            hintStyle: const TextStyle(
-              fontFamily: Tokens.bodyFont,
-              fontSize: 15,
-              color: Tokens.ink2,
-            ),
-            prefixIcon: const Icon(Icons.search, size: 20, color: Tokens.ink2),
-            filled: true,
-            fillColor: Tokens.card,
-            isDense: false,
-            constraints: const BoxConstraints(minHeight: 48),
-            contentPadding: const EdgeInsets.symmetric(horizontal: 12),
-            border: _border,
-            enabledBorder: _border,
-            focusedBorder: _border,
-          ),
         ),
-        const SizedBox(height: 12),
         if (children.isEmpty)
           const Padding(
             key: ValueKey('picker-empty'),
-            padding: EdgeInsets.symmetric(vertical: 24),
+            padding: EdgeInsets.symmetric(vertical: 32),
             child: Text(
               'No match. Try another word.',
               textAlign: TextAlign.center,
               style: TextStyle(
-                fontFamily: Tokens.bodyFont,
-                fontSize: 15,
-                color: Tokens.ink2,
+                fontFamily: Tokens.fontFamily,
+                fontWeight: FontWeight.w700,
+                fontSize: 16,
+                color: Tokens.muted,
               ),
             ),
           )
@@ -122,27 +100,73 @@ class _CategoryPickerState extends State<CategoryPicker> {
   }
 }
 
-const _border = OutlineInputBorder(
-  borderRadius: BorderRadius.all(Radius.circular(6)),
-  borderSide: BorderSide(color: Tokens.ink, width: 2),
-);
+class _SearchField extends StatelessWidget {
+  const _SearchField({required this.controller, required this.onChanged});
 
-class _GroupHeading extends StatelessWidget {
-  const _GroupHeading({required this.label});
-
-  final String label;
+  final TextEditingController controller;
+  final ValueChanged<String> onChanged;
 
   @override
   Widget build(BuildContext context) {
-    return Semantics(
-      header: true,
-      child: Text(
-        label,
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: Tokens.surface,
+        borderRadius: BorderRadius.circular(Tokens.rPill),
+        boxShadow: Tokens.cardShadow,
+      ),
+      child: TextField(
+        key: const ValueKey('picker-search'),
+        controller: controller,
+        textInputAction: TextInputAction.search,
+        autocorrect: false,
+        enableSuggestions: false,
+        onChanged: onChanged,
+        cursorColor: Tokens.ink,
         style: const TextStyle(
-          fontFamily: Tokens.bodyFont,
-          fontSize: 14,
+          fontFamily: Tokens.fontFamily,
           fontWeight: FontWeight.w700,
-          color: Tokens.ink2,
+          fontSize: 16,
+          color: Tokens.ink,
+        ),
+        decoration: InputDecoration(
+          hintText: 'Search items',
+          hintStyle: const TextStyle(
+            fontFamily: Tokens.fontFamily,
+            fontWeight: FontWeight.w700,
+            fontSize: 16,
+            color: Tokens.faint,
+          ),
+          prefixIcon: const Icon(
+            Icons.search_rounded,
+            size: 22,
+            color: Tokens.muted,
+          ),
+          suffixIcon: ValueListenableBuilder<TextEditingValue>(
+            valueListenable: controller,
+            builder: (context, value, _) => value.text.isEmpty
+                ? const SizedBox.shrink()
+                : IconButton(
+                    tooltip: 'Clear search',
+                    icon: const Icon(
+                      Icons.close_rounded,
+                      size: 20,
+                      color: Tokens.muted,
+                    ),
+                    onPressed: () {
+                      controller.clear();
+                      onChanged('');
+                    },
+                  ),
+          ),
+          filled: false,
+          border: InputBorder.none,
+          enabledBorder: InputBorder.none,
+          focusedBorder: InputBorder.none,
+          constraints: const BoxConstraints(minHeight: 52),
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 12,
+            vertical: 14,
+          ),
         ),
       ),
     );
@@ -157,42 +181,52 @@ class _RuleRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      label: rule.name,
-      onTap: onTap,
-      excludeSemantics: true,
-      child: GestureDetector(
-        key: ValueKey('picker-row-${rule.id}'),
-        behavior: HitTestBehavior.opaque,
+    final emoji = rule.emoji.isEmpty ? kindEmoji(rule.kind) : rule.emoji;
+    return KeyedSubtree(
+      key: ValueKey('picker-row-${rule.id}'),
+      child: PebbleCard(
         onTap: onTap,
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 48),
-          padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
-          decoration: BoxDecoration(
-            color: Tokens.card,
-            borderRadius: const BorderRadius.horizontal(
-              right: Radius.circular(4),
-            ),
-            border: Border(
-              left: BorderSide(color: _kindColor(rule.kind), width: 6),
-            ),
-          ),
+        semanticLabel: rule.name,
+        radius: Tokens.rCard,
+        padding: const EdgeInsets.fromLTRB(10, 8, 14, 8),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: Tokens.minTap + 4),
           child: Row(
             children: [
-              Expanded(
-                child: Text(
-                  rule.name,
-                  style: const TextStyle(
-                    fontFamily: Tokens.bodyFont,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
-                    color: Tokens.ink,
+              ExcludeSemantics(
+                child: Container(
+                  width: 44,
+                  height: 44,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: _kindTint(rule.kind),
+                    borderRadius: BorderRadius.circular(15),
+                  ),
+                  child: Text(
+                    emoji,
+                    style: const TextStyle(fontSize: 24, height: 1),
                   ),
                 ),
               ),
               const SizedBox(width: 12),
-              const Icon(Icons.chevron_right, size: 18, color: Tokens.ink2),
+              Expanded(
+                child: Text(
+                  rule.name,
+                  style: const TextStyle(
+                    fontFamily: Tokens.fontFamily,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 16,
+                    height: 1.25,
+                    color: Tokens.ink,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              const Icon(
+                Icons.chevron_right_rounded,
+                size: 22,
+                color: Tokens.faint,
+              ),
             ],
           ),
         ),

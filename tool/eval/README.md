@@ -17,7 +17,7 @@ repo: it must only ever hold numbers from a real run.
 
 1. Deploy the backend by following `supabase/README.md` (create the project,
    `supabase db push`, `tool/sync_rules.sh`, `supabase secrets set
-   ANTHROPIC_API_KEY=...`, `supabase functions deploy identify`). Re-run
+   ROUTER_API_KEY=...`, `supabase functions deploy identify`). Re-run
    `tool/sync_rules.sh` and redeploy `identify` whenever
    `assets/disposal_rules.json` changes, or the function will not know the new
    category ids.

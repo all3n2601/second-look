@@ -17,6 +17,47 @@ abstract class ScanCache {
 
   /// Number of stored scans whose kind is [ItemKind.hazardous].
   Future<int> hazardousScanCount();
+
+  /// Deletes every stored scan.
+  Future<void> clear();
+}
+
+/// Honours Settings > "Save scan history". While [enabled] returns false the
+/// cache neither reads nor writes: [get] misses, [put] is dropped, [recent] is
+/// empty and the hazardous counter is zero. [clear] always reaches [inner], so
+/// "Clear history" works whatever the switch says. [enabled] is evaluated on
+/// every call, so flipping the setting needs no rebuild.
+class SettingsGatedScanCache implements ScanCache {
+  SettingsGatedScanCache(this.inner, this.enabled, {this.onCleared});
+
+  final ScanCache inner;
+  final bool Function() enabled;
+
+  /// Runs after [clear] (the Impact summary's "Y" depends on this cache).
+  final void Function()? onCleared;
+
+  @override
+  Future<ScanResult?> get(String hash) async =>
+      enabled() ? inner.get(hash) : null;
+
+  @override
+  Future<void> put(String hash, ScanResult r) async {
+    if (enabled()) await inner.put(hash, r);
+  }
+
+  @override
+  Future<List<ScanResult>> recent({int limit = 10}) async =>
+      enabled() ? inner.recent(limit: limit) : const [];
+
+  @override
+  Future<int> hazardousScanCount() async =>
+      enabled() ? inner.hazardousScanCount() : 0;
+
+  @override
+  Future<void> clear() async {
+    await inner.clear();
+    onCleared?.call();
+  }
 }
 
 /// Non-persistent cache for tests and as a fallback when sqflite is not
@@ -41,6 +82,9 @@ class InMemoryScanCache implements ScanCache {
   @override
   Future<int> hazardousScanCount() async =>
       _entries.values.where((r) => r.kind == ItemKind.hazardous).length;
+
+  @override
+  Future<void> clear() async => _entries.clear();
 }
 
 /// sqflite-backed [ScanCache]. The database opens lazily on first use.
@@ -129,6 +173,12 @@ class SqfliteScanCache implements ScanCache {
       [ItemKind.hazardous.name],
     );
     return Sqflite.firstIntValue(rows) ?? 0;
+  }
+
+  @override
+  Future<void> clear() async {
+    final db = await _database;
+    await db.delete(_table);
   }
 
   ScanResult _decode(String json) =>

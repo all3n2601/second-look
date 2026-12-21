@@ -18,7 +18,7 @@ void main() {
   bool accepted(String url) =>
       url.length <= 500 && allowRe.hasMatch(url) && !denyRe.hasMatch(url);
 
-  const ref = 'abcdefghij0123456789'; // 20 lowercase letters and digits
+  const ref = 'fldyadktabmkosfmmyrq'; // this project's ref, hard-coded in 0003_privacy.sql
   const base = 'https://$ref.supabase.co/storage/v1/object/public/listing-photos';
 
   test('the pattern is anchored and found in the migration', () {

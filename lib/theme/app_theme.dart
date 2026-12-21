@@ -2,77 +2,73 @@ import 'package:flutter/material.dart';
 
 import 'tokens.dart';
 
-TextStyle _body(double size, FontWeight weight, {Color color = Tokens.ink}) =>
-    TextStyle(
-      fontFamily: Tokens.bodyFont,
-      fontSize: size,
-      fontWeight: weight,
-      height: 1.45,
-      color: color,
-    );
+TextStyle _t(
+  double size,
+  FontWeight weight, {
+  Color color = Tokens.ink,
+  double height = 1.3,
+}) => TextStyle(
+  fontFamily: Tokens.fontFamily,
+  fontSize: size,
+  fontWeight: weight,
+  height: height,
+  color: color,
+);
 
-TextStyle _display(double size, FontWeight weight) => TextStyle(
-      fontFamily: Tokens.displayFont,
-      fontSize: size,
-      fontWeight: weight,
-      height: 1.0,
-      letterSpacing: size * 0.01,
-      color: Tokens.ink,
-    );
-
-/// App theme. Weights go through FontWeight, which the engine maps onto the
-/// `wght` axis of the bundled variable fonts (verified in tokens_test.dart).
+/// Pebble theme: Nunito everywhere, weights through FontWeight (the engine
+/// maps them onto the variable font's `wght` axis; see tokens_test.dart).
 ThemeData buildTheme() {
   const scheme = ColorScheme.light(
     primary: Tokens.ink,
-    onPrimary: Tokens.paper,
-    secondary: Tokens.use,
+    onPrimary: Colors.white,
+    secondary: Tokens.give,
     onSecondary: Colors.white,
-    surface: Tokens.card,
+    surface: Tokens.surface,
     onSurface: Tokens.ink,
-    error: Tokens.red,
+    error: Tokens.error,
     onError: Colors.white,
     surfaceTint: Colors.transparent,
   );
 
   final textTheme = TextTheme(
-    displayLarge: _display(64, FontWeight.w900),
-    displayMedium: _display(56, FontWeight.w900),
-    displaySmall: _display(40, FontWeight.w900),
-    headlineLarge: _display(34, FontWeight.w800),
-    headlineMedium: _display(28, FontWeight.w800),
-    headlineSmall: _display(22, FontWeight.w800),
-    titleLarge: _body(22, FontWeight.w700).copyWith(height: 1.2),
-    titleMedium: _body(17, FontWeight.w600),
-    titleSmall: _body(15, FontWeight.w600),
-    bodyLarge: _body(17, FontWeight.w400),
-    bodyMedium: _body(15, FontWeight.w400),
-    bodySmall: _body(13, FontWeight.w400, color: Tokens.ink2),
-    labelLarge: _body(15, FontWeight.w600),
-    labelMedium: _body(13, FontWeight.w600),
-    labelSmall: _body(12, FontWeight.w600),
+    displayLarge: _t(54, FontWeight.w900, height: 1.05),
+    displayMedium: _t(44, FontWeight.w900, height: 1.05),
+    displaySmall: _t(36, FontWeight.w900, height: 1.1),
+    headlineLarge: _t(30, FontWeight.w900, height: 1.1),
+    headlineMedium: _t(27, FontWeight.w900, height: 1.12),
+    headlineSmall: _t(23, FontWeight.w900, height: 1.15),
+    titleLarge: _t(20, FontWeight.w900, height: 1.2),
+    titleMedium: _t(17, FontWeight.w800, height: 1.25),
+    titleSmall: _t(15, FontWeight.w800, height: 1.25),
+    bodyLarge: _t(17, FontWeight.w700, height: 1.4),
+    bodyMedium: _t(15, FontWeight.w700, height: 1.4),
+    bodySmall: _t(13, FontWeight.w700, height: 1.35, color: Tokens.muted),
+    labelLarge: _t(15, FontWeight.w800),
+    labelMedium: _t(13, FontWeight.w800),
+    labelSmall: _t(12, FontWeight.w800),
   );
 
   return ThemeData(
     useMaterial3: true,
     colorScheme: scheme,
-    scaffoldBackgroundColor: Tokens.paper,
-    canvasColor: Tokens.paper,
-    fontFamily: Tokens.bodyFont,
+    scaffoldBackgroundColor: Tokens.bg,
+    canvasColor: Tokens.bg,
+    fontFamily: Tokens.fontFamily,
     textTheme: textTheme,
     primaryTextTheme: textTheme,
     shadowColor: Colors.transparent,
     splashFactory: NoSplash.splashFactory,
+    highlightColor: Colors.transparent,
     appBarTheme: AppBarTheme(
-      backgroundColor: Tokens.paper,
+      backgroundColor: Tokens.bg,
       foregroundColor: Tokens.ink,
       elevation: 0,
       scrolledUnderElevation: 0,
       surfaceTintColor: Colors.transparent,
-      titleTextStyle: _body(17, FontWeight.w600),
+      titleTextStyle: _t(20, FontWeight.w900),
     ),
     cardTheme: const CardThemeData(
-      color: Tokens.card,
+      color: Tokens.surface,
       elevation: 0,
       shadowColor: Colors.transparent,
       surfaceTintColor: Colors.transparent,
@@ -80,49 +76,46 @@ ThemeData buildTheme() {
     filledButtonTheme: FilledButtonThemeData(
       style: ButtonStyle(
         backgroundColor: const WidgetStatePropertyAll(Tokens.ink),
-        foregroundColor: const WidgetStatePropertyAll(Tokens.paper),
-        minimumSize: const WidgetStatePropertyAll(Size(64, 48)),
+        foregroundColor: const WidgetStatePropertyAll(Colors.white),
+        minimumSize: const WidgetStatePropertyAll(Size(64, 54)),
         elevation: const WidgetStatePropertyAll(0),
         shadowColor: const WidgetStatePropertyAll(Colors.transparent),
         shape: const WidgetStatePropertyAll(StadiumBorder()),
         padding: const WidgetStatePropertyAll(
-            EdgeInsets.symmetric(horizontal: 24, vertical: 12)),
-        textStyle: WidgetStatePropertyAll(_body(15, FontWeight.w600)),
+          EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+        ),
+        textStyle: WidgetStatePropertyAll(_t(17, FontWeight.w900)),
       ),
     ),
-    navigationBarTheme: NavigationBarThemeData(
-      backgroundColor: Tokens.paper,
-      elevation: 0,
-      surfaceTintColor: Colors.transparent,
-      indicatorColor: Tokens.paper2,
-      labelTextStyle: WidgetStatePropertyAll(_body(12, FontWeight.w600)),
+    textButtonTheme: TextButtonThemeData(
+      style: ButtonStyle(
+        foregroundColor: const WidgetStatePropertyAll(Tokens.giveInk),
+        minimumSize: const WidgetStatePropertyAll(Size(64, 44)),
+        textStyle: WidgetStatePropertyAll(_t(15, FontWeight.w800)),
+      ),
     ),
-    dividerTheme: const DividerThemeData(color: Tokens.paper2, space: 1),
+    switchTheme: SwitchThemeData(
+      thumbColor: const WidgetStatePropertyAll(Colors.white),
+      trackColor: WidgetStateProperty.resolveWith(
+        (s) => s.contains(WidgetState.selected) ? Tokens.use : Tokens.track,
+      ),
+      trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
+    ),
+    snackBarTheme: SnackBarThemeData(
+      backgroundColor: Tokens.ink,
+      contentTextStyle: _t(15, FontWeight.w700, color: Colors.white),
+      behavior: SnackBarBehavior.floating,
+      shape: const StadiumBorder(),
+    ),
+    bottomSheetTheme: const BottomSheetThemeData(
+      backgroundColor: Tokens.surface,
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(Tokens.rSheet),
+        ),
+      ),
+    ),
+    dividerTheme: const DividerThemeData(color: Tokens.track, space: 1),
   );
 }
-
-/// Dark bottom navigation shown while the camera is the Scan tab's background
-/// (design `.nav.d`): near-black ground, muted idle items, paper-coloured
-/// selected item.
-NavigationBarThemeData cameraNavTheme() => NavigationBarThemeData(
-  backgroundColor: Tokens.camBackground,
-  elevation: 0,
-  surfaceTintColor: Colors.transparent,
-  indicatorColor: Tokens.camBorder,
-  labelTextStyle: WidgetStateProperty.resolveWith(
-    (states) => _body(
-      12,
-      FontWeight.w600,
-      color: states.contains(WidgetState.selected)
-          ? Tokens.paper
-          : Tokens.camMuted,
-    ),
-  ),
-  iconTheme: WidgetStateProperty.resolveWith(
-    (states) => IconThemeData(
-      color: states.contains(WidgetState.selected)
-          ? Tokens.paper
-          : Tokens.camMuted,
-    ),
-  ),
-);

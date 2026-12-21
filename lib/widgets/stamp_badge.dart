@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../core/models.dart';
 import '../theme/tokens.dart';
 
+/// DEPRECATED: Pebble has no stamps; kept only until the screens migrate.
+///
 /// [tiny] is the single-ring variant used on the Impact stamp sheet.
 enum StampSize { tiny, small, large }
 
@@ -39,13 +41,21 @@ class StampBadge extends StatefulWidget {
 
 class _StampBadgeState extends State<StampBadge>
     with SingleTickerProviderStateMixin {
-  late final AnimationController _controller =
-      AnimationController(vsync: this, duration: StampBadge.duration);
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: StampBadge.duration,
+  );
   late final Animation<double> _scale = Tween<double>(begin: 1.9, end: 1.0)
-      .animate(CurvedAnimation(
-          parent: _controller, curve: const Cubic(0.2, 0.9, 0.3, 1)));
+      .animate(
+        CurvedAnimation(
+          parent: _controller,
+          curve: const Cubic(0.2, 0.9, 0.3, 1),
+        ),
+      );
   late final Animation<double> _opacity = CurvedAnimation(
-      parent: _controller, curve: const Interval(0, 0.55, curve: Curves.easeOut));
+    parent: _controller,
+    curve: const Interval(0, 0.55, curve: Curves.easeOut),
+  );
   bool _started = false;
 
   bool get _reduced => MediaQuery.maybeDisableAnimationsOf(context) ?? false;
@@ -93,8 +103,8 @@ class _StampBadgeState extends State<StampBadge>
     final padding = large
         ? const EdgeInsets.fromLTRB(12, 3, 12, 1)
         : tiny
-            ? const EdgeInsets.fromLTRB(5, 1, 5, 0)
-            : const EdgeInsets.fromLTRB(8, 2, 8, 0);
+        ? const EdgeInsets.fromLTRB(5, 1, 5, 0)
+        : const EdgeInsets.fromLTRB(8, 2, 8, 0);
 
     final inner = Container(
       decoration: BoxDecoration(

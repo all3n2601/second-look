@@ -6,8 +6,7 @@ import 'package:flutter/services.dart';
 /// variable fonts by hand (same files the app ships).
 Future<void> loadAppFonts() async {
   const fonts = {
-    'PublicSans': 'assets/fonts/PublicSans-VF.ttf',
-    'BigShoulders': 'assets/fonts/BigShouldersDisplay-VF.ttf',
+    'Nunito': 'assets/fonts/Nunito-VF.ttf',
   };
   for (final e in fonts.entries) {
     final loader = FontLoader(e.key)

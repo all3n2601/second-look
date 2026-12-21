@@ -16,6 +16,7 @@ import 'data/listing_repo.dart';
 import 'data/photo_picker.dart';
 import 'data/scan_api.dart';
 import 'data/scan_cache.dart';
+import 'data/settings_repo.dart';
 
 /// Northeastern University, Boston. Used when the real location is unavailable.
 const LatLng kFallbackLocation = LatLng(42.3398, -71.0892);
@@ -45,6 +46,61 @@ class AppConfig {
 }
 
 final appConfigProvider = Provider<AppConfig>((ref) => const AppConfig());
+
+// --- Settings --------------------------------------------------------------
+
+/// Settings loaded before the first frame (see bootstrap.dart); main()
+/// overrides this so there is no flash of defaults.
+final initialSettingsProvider = Provider<AppSettings>(
+  (ref) => const AppSettings(),
+);
+
+final settingsRepoProvider = Provider<SettingsRepo>((ref) => SettingsRepo());
+
+final settingsProvider = NotifierProvider<SettingsNotifier, AppSettings>(
+  SettingsNotifier.new,
+);
+
+/// Holds [AppSettings]. Setters update state synchronously and persist in the
+/// background; a failed write never surfaces (the in-memory value still holds).
+class SettingsNotifier extends Notifier<AppSettings> {
+  @override
+  AppSettings build() => ref.read(initialSettingsProvider);
+
+  void _set(AppSettings next) {
+    if (next == state) return;
+    state = next;
+    _persist(next);
+  }
+
+  Future<void> _persist(AppSettings s) async {
+    try {
+      await ref.read(settingsRepoProvider).save(s);
+    } catch (_) {}
+  }
+
+  void setUnits(DistanceUnit v) => _set(state.copyWith(units: v));
+  void setRadius(double km) => _set(state.copyWith(searchRadiusKm: km));
+  void setHaptics(bool v) => _set(state.copyWith(haptics: v));
+  void setReduceMotion(ReduceMotion v) => _set(state.copyWith(reduceMotion: v));
+  void setTextScale(TextScaleChoice v) => _set(state.copyWith(textScale: v));
+  void setIdentifyWithAi(bool v) => _set(state.copyWith(identifyWithAi: v));
+  void setUseLocation(bool v) => _set(state.copyWith(useLocation: v));
+  void setSaveScanHistory(bool v) => _set(state.copyWith(saveScanHistory: v));
+  void setShowDemoListings(bool v) => _set(state.copyWith(showDemoListings: v));
+  void setShowCo2(bool v) => _set(state.copyWith(showCo2: v));
+  void setShowHazardNudges(bool v) => _set(state.copyWith(showHazardNudges: v));
+
+  /// Back to first-run defaults, in memory and on disk.
+  void resetAll() {
+    state = const AppSettings();
+    () async {
+      try {
+        await ref.read(settingsRepoProvider).clear();
+      } catch (_) {}
+    }();
+  }
+}
 
 // --- Device id -------------------------------------------------------------
 
@@ -107,6 +163,10 @@ final locationGatewayProvider = Provider<LocationGateway>(
 /// permission or turns location services on).
 final locationProvider = FutureProvider.autoDispose<UserLocation>((ref) async {
   const fallback = UserLocation(kFallbackLocation, isFallback: true);
+  // Settings > "Use my location" off: never touch GPS.
+  if (!ref.watch(settingsProvider.select((s) => s.useLocation))) {
+    return fallback;
+  }
   final gateway = ref.watch(locationGatewayProvider);
   final timeout = ref.watch(appConfigProvider).locationTimeout;
   try {
@@ -124,11 +184,24 @@ final ruleBookProvider = FutureProvider<RuleBook>(
   (ref) => RuleBook.load(rootBundle),
 );
 
-final scanCacheProvider = Provider<ScanCache>((ref) {
+/// The on-device sqflite store itself. Use [scanCacheProvider], which honours
+/// Settings > "Save scan history".
+final rawScanCacheProvider = Provider<ScanCache>((ref) {
   final cache = SqfliteScanCache();
   ref.onDispose(cache.close);
   return cache;
 });
+
+/// Scan cache gated by Settings > "Save scan history": when off it neither
+/// reads nor writes (see [SettingsGatedScanCache]). `clear()` always works and
+/// refreshes the Impact summary, whose hazardous count comes from this cache.
+final scanCacheProvider = Provider<ScanCache>(
+  (ref) => SettingsGatedScanCache(
+    ref.watch(rawScanCacheProvider),
+    () => ref.read(settingsProvider).saveScanHistory,
+    onCleared: () => ref.read(impactRefreshProvider.notifier).bump(),
+  ),
+);
 
 final httpClientProvider = Provider<http.Client>((ref) {
   final client = http.Client();
@@ -150,15 +223,22 @@ final scanApiProvider = FutureProvider<ScanApi>((ref) async {
     anonKey: config.supabaseAnonKey,
     rules: rules,
     cache: ref.watch(scanCacheProvider),
+    // Defence in depth: even if a screen forgets to check the setting, no
+    // photo or item name is sent while "Identify with AI" is off.
+    identifyEnabled: () => ref.read(settingsProvider).identifyWithAi,
   );
 });
 
 final dropOffRepoProvider = FutureProvider<DropOffRepo>((ref) async {
   final rules = await ref.watch(ruleBookProvider.future);
+  // Rebuilds (and so re-runs every drop-off / pantry query) when the search
+  // distance changes.
+  final radiusKm = ref.watch(settingsProvider.select((s) => s.searchRadiusKm));
   return DropOffRepo(
     client: ref.watch(httpClientProvider),
     rules: rules,
     loadAsset: rootBundle.loadString,
+    radiusMeters: (radiusKm * 1000).round(),
   );
 });
 
@@ -168,9 +248,18 @@ final listingStoreProvider = Provider<ListingStore>(
   (ref) => SupabaseListingStore(),
 );
 
-final listingRepoProvider = Provider<ListingRepo>(
-  (ref) => ListingRepo(ref.watch(listingStoreProvider)),
-);
+/// Rebuilds when the search distance or "Show demo listings" changes.
+final listingRepoProvider = Provider<ListingRepo>((ref) {
+  final radiusKm = ref.watch(settingsProvider.select((s) => s.searchRadiusKm));
+  final showDemo = ref.watch(
+    settingsProvider.select((s) => s.showDemoListings),
+  );
+  return ListingRepo(
+    ref.watch(listingStoreProvider),
+    defaultRadiusMeters: radiusKm * 1000,
+    includeDemo: showDemo,
+  );
+});
 
 final photoPickerProvider = Provider<PhotoPicker>(
   (ref) => ImagePickerPhotoPicker(),
@@ -178,20 +267,61 @@ final photoPickerProvider = Provider<PhotoPicker>(
 
 // --- Diversion log ---------------------------------------------------------
 
+/// Bumped when stored data the Impact summary reads is wiped, so the summary
+/// recomputes. (A provider cannot `invalidate` one that depends on it, so the
+/// repos signal through this instead.)
+final impactRefreshProvider = NotifierProvider<ImpactRefresh, int>(
+  ImpactRefresh.new,
+);
+
+class ImpactRefresh extends Notifier<int> {
+  @override
+  int build() => 0;
+
+  void bump() => state++;
+}
+
 /// Local diversion log (source of truth for the Impact screen) with a
-/// best-effort Supabase mirror.
+/// best-effort Supabase mirror. [DiversionRepo.clearAll] refreshes the Impact
+/// summary.
 final diversionRepoProvider = Provider<DiversionRepo>((ref) {
   final repo = SqfliteDiversionRepo(
     deviceId: () => ref.read(deviceIdProvider.future),
     scanCache: ref.watch(scanCacheProvider),
   );
   ref.onDispose(repo.close);
-  return repo;
+  return _RefreshingDiversionRepo(
+    repo,
+    () => ref.read(impactRefreshProvider.notifier).bump(),
+  );
 });
 
-final diversionSummaryProvider = FutureProvider.autoDispose<DiversionSummary>(
-  (ref) => ref.watch(diversionRepoProvider).summary(),
-);
+final FutureProvider<DiversionSummary> diversionSummaryProvider =
+    FutureProvider.autoDispose<DiversionSummary>((ref) {
+      ref.watch(impactRefreshProvider);
+      return ref.watch(diversionRepoProvider).summary();
+    });
+
+/// Refreshes the Impact summary after the log is cleared.
+class _RefreshingDiversionRepo implements DiversionRepo {
+  _RefreshingDiversionRepo(this._inner, this._onCleared);
+
+  final DiversionRepo _inner;
+  final void Function() _onCleared;
+
+  @override
+  Future<void> log({required Tier tier, required DisposalRule rule}) =>
+      _inner.log(tier: tier, rule: rule);
+
+  @override
+  Future<DiversionSummary> summary() => _inner.summary();
+
+  @override
+  Future<void> clearAll() async {
+    await _inner.clearAll();
+    _onCleared();
+  }
+}
 
 /// Logs one diversion and refreshes the Impact summary. Throws when the local
 /// write fails.

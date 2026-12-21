@@ -79,18 +79,14 @@ flutter:
     - assets/
     - assets/seed/
     # SIL OFL texts, registered with LicenseRegistry (lib/features/about).
-    - assets/fonts/OFL-BigShouldersDisplay.txt
-    - assets/fonts/OFL-PublicSans.txt
+    - assets/fonts/OFL-Nunito.txt
 
   # Bundled variable fonts (SIL OFL; license texts live beside the files).
   # Weights are applied through the wght axis, see lib/theme/tokens.dart.
   fonts:
-    - family: BigShoulders
+    - family: Nunito
       fonts:
-        - asset: assets/fonts/BigShouldersDisplay-VF.ttf
-    - family: PublicSans
-      fonts:
-        - asset: assets/fonts/PublicSans-VF.ttf
+        - asset: assets/fonts/Nunito-VF.ttf
 
   # To add assets to your application, add an assets section, like this:
   # assets:

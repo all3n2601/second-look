@@ -60,7 +60,7 @@ create policy listings_insert on public.listings
       photo_url is null
       or (
         length(photo_url) <= 500
-        and photo_url ~ '^https://[a-z0-9]{20}\.supabase\.co/storage/v1/object/public/listing-photos/[A-Za-z0-9._/-]+$'
+        and photo_url ~ '^https://fldyadktabmkosfmmyrq\.supabase\.co/storage/v1/object/public/listing-photos/[A-Za-z0-9._/-]+$'
         and photo_url !~ '\.\.'
       )
     )

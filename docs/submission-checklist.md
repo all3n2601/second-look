@@ -18,7 +18,7 @@ brew install deno supabase/tap/supabase
 flutter doctor        # a connected iPhone (or Android phone) with developer mode on
 ```
 
-You need: a Supabase account, an Anthropic API key, and a phone with a cable.
+You need: a Supabase account, a model-router base URL and API key (9router), and a phone with a cable.
 
 ## 1. Deploy the backend
 
@@ -43,7 +43,7 @@ Full details and the "what was and was not tested locally" notes are in
 4. Set the model key yourself (never paste it into a file or a chat) and deploy both
    functions:
    ```sh
-   supabase secrets set ANTHROPIC_API_KEY=<your key>
+   supabase secrets set ROUTER_BASE_URL=<https://your-router/v1> ROUTER_API_KEY=<your key> ROUTER_MODEL=cc/claude-haiku-4-5-20251001
    supabase functions deploy identify
    supabase functions deploy recipes
    ```
@@ -54,7 +54,7 @@ Full details and the "what was and was not tested locally" notes are in
    Project Settings, API Keys, "Legacy anon, service_role API keys"; starts with `eyJ`;
    never the `service_role` key) as `SUPABASE_ANON_KEY`, or (b) deploy both functions
    with `supabase functions deploy <name> --no-verify-jwt` as a conscious choice (the
-   key is public anyway; the real protection is the input caps and the Anthropic spend
+   key is public anyway; the real protection is the input caps and the router spend
    cap in step 8b). Details in `supabase/README.md`.
    The `recipes` function was tuned after `supabase/README.md` was first written
    (limits, `max_tokens` 1000, `days_left` 0 to 365), so deploy the current version.
@@ -191,12 +191,13 @@ your own commits (especially after committing `docs/eval-results.md`: it contain
 project host name, which is not a secret, and no key). The Supabase anon key is a public
 client key by design, but still do not commit it; it is passed with `--dart-define`.
 
-## 8b. **Set a monthly spend limit on the Anthropic API key (before making the repo public)**
+## 8b. **Set a spend or rate limit on the model-router key (before making the repo public)**
 
-**In the Anthropic console, set a monthly spend limit on the API key used by the
-functions.** `identify` and `recipes` have no per-user rate limit, so anyone holding the
-app's public client key (which is in the app, and in the repo if you ever commit it) can
-burn through your Anthropic credit; the spend limit is the only cap. Do this before step 9.
+**In your 9router dashboard (or the upstream provider console), cap what the key used
+by the functions can spend or how fast it can be called.** `identify` and `recipes` have
+no per-user rate limit, so anyone holding the app's public client key (which is in the
+app, and in the repo if you ever commit it) can burn through that quota; the cap is the
+only protection. Do this before step 9.
 
 ## 9. Make the repo public and push
 

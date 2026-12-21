@@ -1,0 +1,405 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Second Look: design directions</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&family=Sora:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{font-family:var(--font-sans,system-ui)}
+.wrap{max-width:728px;margin:0 auto;padding:4px 0 24px}
+input[name=d]{position:absolute;opacity:0;pointer-events:none}
+.tabs{display:flex;gap:8px;margin:0 0 14px}
+.tabs label{flex:1;text-align:center;padding:10px 6px;border:1px solid var(--border);border-radius:12px;cursor:pointer;font-size:14px;font-weight:600;color:var(--muted-foreground,#888)}
+#ta:checked~.tabs label[for=ta],#tb:checked~.tabs label[for=tb],#tc:checked~.tabs label[for=tc]{background:var(--foreground);color:var(--background);border-color:var(--foreground)}
+input:focus-visible~.tabs label{outline:2px solid var(--ring)}
+.panel{display:none}
+#ta:checked~.stage .pa,#tb:checked~.stage .pb,#tc:checked~.stage .pc{display:block}
+.note{font-size:14px;line-height:1.5;margin:0 0 18px;color:var(--foreground)}
+.note b{font-weight:700}
+.grid{display:grid;grid-template-columns:repeat(2,340px);gap:26px 24px;justify-content:center}
+@media(max-width:700px){.grid{grid-template-columns:340px}}
+.cap{font-size:12px;color:var(--muted-foreground,#888);text-align:center;margin-top:8px}
+
+/* phone shell */
+.phone{width:340px;height:700px;border-radius:44px;overflow:hidden;position:relative;border:7px solid #17181c;box-shadow:0 14px 34px rgba(0,0,0,.28)}
+.sb{position:absolute;left:0;right:0;top:0;height:40px;display:flex;justify-content:space-between;align-items:center;padding:6px 26px 0;font-size:13px;font-weight:700;z-index:20}
+.sb i{display:inline-block;width:22px;height:11px;border:1.5px solid currentColor;border-radius:4px;position:relative;opacity:.9}
+.sb i:after{content:"";position:absolute;left:1.5px;top:1.5px;bottom:1.5px;width:13px;background:currentColor;border-radius:1.5px}
+svg.ic{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+button{font-family:inherit;border:0;cursor:default}
+
+/* ================= A  PEBBLE ================= */
+.a{background:#EEF3FF;color:#12203F;font-family:Nunito,ui-rounded,system-ui,sans-serif}
+.a .sb{color:#12203F}
+.a .pad{padding:50px 20px 0}
+.a h1{font-weight:900;font-size:29px;line-height:1.1;letter-spacing:-.01em}
+.a p.sub{font-weight:700;font-size:15px;color:#5B6B8C;margin-top:8px;line-height:1.35}
+.a .tabbar{position:absolute;left:50px;right:50px;bottom:18px;height:62px;background:#fff;border-radius:31px;box-shadow:0 10px 26px rgba(40,70,160,.18);display:flex;align-items:center;justify-content:space-around}
+.a .tabbar div{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;font-weight:800;color:#8A97B3;padding:6px 18px;border-radius:22px}
+.a .tabbar .on{background:#E3EAFF;color:#3B6BFF}
+.a .cam{margin:14px 0 0;height:328px;border-radius:34px;position:relative;overflow:hidden;background:radial-gradient(circle at 30% 25%,#FFE9B8,transparent 45%),radial-gradient(circle at 80% 80%,#CFE0FF,transparent 50%),linear-gradient(160deg,#F7D9A8,#E9B98B 55%,#C99872);box-shadow:0 14px 28px rgba(60,80,150,.2)}
+.a .cam .thing{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) rotate(-12deg);font-size:112px;filter:drop-shadow(0 14px 14px rgba(70,40,10,.35))}
+.a .cam .br{position:absolute;width:42px;height:42px;border:5px solid #fff;opacity:.95}
+.a .br.tl{left:26px;top:26px;border-right:0;border-bottom:0;border-radius:18px 0 0 0}
+.a .br.tr{right:26px;top:26px;border-left:0;border-bottom:0;border-radius:0 18px 0 0}
+.a .br.bl{left:26px;bottom:26px;border-right:0;border-top:0;border-radius:0 0 0 18px}
+.a .br.brr{right:26px;bottom:26px;border-left:0;border-top:0;border-radius:0 0 18px 0}
+.a .shutter{width:76px;height:76px;border-radius:50%;background:#12203F;margin:-38px auto 0;position:relative;display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 8px #EEF3FF,0 12px 24px rgba(18,32,63,.35)}
+.a .shutter:after{content:"";width:34px;height:34px;border-radius:50%;background:#fff}
+.a .link{text-align:center;margin-top:12px;font-weight:800;font-size:15px;color:#3B6BFF}
+.a .back{width:44px;height:44px;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 12px rgba(40,70,160,.14)}
+.a .medal{width:96px;height:96px;border-radius:32px;background:#FFF0CC;display:flex;align-items:center;justify-content:center;font-size:52px;margin:14px 0 14px;transform:rotate(-6deg);box-shadow:0 10px 22px rgba(245,158,11,.28)}
+.a .chip{display:inline-block;padding:5px 12px;border-radius:99px;background:#fff;font-weight:800;font-size:13px;color:#5B6B8C;margin-top:10px}
+.a .hero{margin-top:20px;border-radius:30px;padding:20px;background:#F59E0B;color:#2B1B00;box-shadow:0 14px 26px rgba(245,158,11,.38)}
+.a .hero h2{font-weight:900;font-size:23px;line-height:1.15}
+.a .hero p{font-weight:700;font-size:15px;margin-top:6px;line-height:1.35;opacity:.85}
+.a .btn{margin-top:16px;height:54px;border-radius:27px;background:#12203F;color:#fff;font-weight:900;font-size:17px;display:flex;align-items:center;justify-content:center;gap:8px;width:100%;box-shadow:0 8px 16px rgba(18,32,63,.3)}
+.a .off{margin-top:14px;display:flex;gap:10px}
+.a .off div{flex:1;background:rgba(255,255,255,.7);border-radius:22px;padding:12px 14px;font-weight:800;font-size:14px;color:#8A97B3;line-height:1.3}
+.a .off small{display:block;font-weight:700;font-size:12px;margin-top:2px}
+.a .map{height:250px;position:relative}
+.a .map svg.m{width:100%;height:100%;display:block}
+.a .sheet{position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:34px 34px 0 0;padding:22px 20px 22px;box-shadow:0 -10px 30px rgba(40,70,160,.14)}
+.a .place{display:flex;align-items:center;gap:14px}
+.a .pin{width:52px;height:52px;border-radius:18px;background:#FFF0CC;display:flex;align-items:center;justify-content:center;font-size:26px;flex:none}
+.a .place b{font-size:17px;font-weight:900;display:block;line-height:1.2}
+.a .place span{font-size:14px;font-weight:700;color:#5B6B8C}
+.a .tip{margin-top:14px;background:#EEF3FF;border-radius:20px;padding:12px 14px;font-weight:700;font-size:14px;line-height:1.35}
+.a .pair{display:flex;gap:10px;margin-top:14px}
+.a .pair .btn{margin-top:0}
+.a .btn.ghost{background:#fff;color:#12203F;box-shadow:inset 0 0 0 2px #12203F}
+.a .ring{width:196px;height:196px;border-radius:50%;margin:20px auto 0;position:relative;background:conic-gradient(#16A36B 0 26%,#3B6BFF 26% 48%,#F59E0B 48% 100%);display:flex;align-items:center;justify-content:center}
+.a .ring:before{content:"";position:absolute;inset:22px;border-radius:50%;background:#EEF3FF}
+.a .ring div{position:relative;text-align:center}
+.a .ring b{font-size:54px;font-weight:900;display:block;line-height:1}
+.a .ring span{font-weight:800;font-size:14px;color:#5B6B8C}
+.a .tiers{display:flex;gap:10px;margin-top:22px}
+.a .tiers div{flex:1;border-radius:24px;padding:14px 10px;text-align:center;font-weight:900;font-size:26px;line-height:1.1}
+.a .tiers small{display:block;font-size:13px;font-weight:800;margin-top:3px}
+.a .big{margin-top:12px;background:#fff;border-radius:26px;padding:16px 18px;font-weight:800;font-size:15px;line-height:1.35;color:#5B6B8C;box-shadow:0 8px 20px rgba(40,70,160,.1)}
+.a .big b{color:#12203F;font-weight:900;font-size:19px}
+
+/* ================= B  CLEAN ================= */
+.b{background:#F2F2F7;color:#1C1C1E;font-family:-apple-system,"SF Pro Text","Helvetica Neue",system-ui,sans-serif}
+.b .sb{color:#000}
+.b .nav{padding:46px 20px 0}
+.b h1{font-size:34px;font-weight:700;letter-spacing:-.02em}
+.b .cap2{font-size:15px;color:#8E8E93;margin-top:4px}
+.b .cam{margin:14px 16px 0;height:318px;border-radius:22px;position:relative;overflow:hidden;background:radial-gradient(circle at 30% 20%,#fff6e3,transparent 50%),linear-gradient(170deg,#E7E1D8,#C9C0B2)}
+.b .cam .thing{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:100px;filter:drop-shadow(0 12px 12px rgba(0,0,0,.25))}
+.b .cam .hint{position:absolute;left:50%;transform:translateX(-50%);bottom:16px;background:rgba(255,255,255,.75);backdrop-filter:blur(14px);padding:8px 14px;border-radius:99px;font-size:13px;font-weight:600;white-space:nowrap}
+.b .shutter{width:68px;height:68px;border-radius:50%;border:4px solid #0A8F5F;margin:16px auto 0;display:flex;align-items:center;justify-content:center}
+.b .shutter:after{content:"";width:52px;height:52px;border-radius:50%;background:#0A8F5F}
+.b .tb{position:absolute;left:0;right:0;bottom:0;height:84px;background:rgba(249,249,251,.92);backdrop-filter:blur(20px);border-top:.5px solid rgba(60,60,67,.3);display:flex;justify-content:space-around;padding-top:9px}
+.b .tb div{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:10px;font-weight:600;color:#8E8E93;width:90px}
+.b .tb .on{color:#0A8F5F}
+.b .chev{display:flex;align-items:center;gap:2px;color:#0A8F5F;font-size:17px;padding:46px 12px 0}
+.b .hdr{display:flex;gap:14px;align-items:center;padding:12px 20px 4px}
+.b .tile{width:64px;height:64px;border-radius:16px;background:#fff;display:flex;align-items:center;justify-content:center;font-size:36px;box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.b .hdr b{font-size:22px;font-weight:700;letter-spacing:-.01em;display:block}
+.b .hdr span{font-size:14px;color:#8E8E93}
+.b .grp{margin:16px 16px 0;background:#fff;border-radius:14px;overflow:hidden}
+.b .row{display:flex;align-items:center;gap:12px;padding:12px 14px;border-bottom:.5px solid rgba(60,60,67,.18);font-size:16px}
+.b .row:last-child{border-bottom:0}
+.b .row .ico{width:32px;height:32px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:17px;color:#fff;flex:none}
+.b .row .t{flex:1;line-height:1.25}
+.b .row small{display:block;font-size:13px;color:#8E8E93;margin-top:1px}
+.b .row .ch{color:#C4C4C7}
+.b .row.dim{color:#8E8E93}
+.b .btn{margin:16px 16px 0;height:50px;border-radius:14px;background:#0A8F5F;color:#fff;font-weight:600;font-size:17px;display:flex;align-items:center;justify-content:center}
+.b .foot{padding:8px 32px 0;font-size:13px;color:#8E8E93;line-height:1.35}
+.b .map{margin:12px 16px 0;height:210px;border-radius:14px;overflow:hidden;position:relative}
+.b .map svg.m{width:100%;height:100%;display:block}
+.b .dir{font-size:15px;font-weight:600;color:#0A8F5F;background:rgba(10,143,95,.1);padding:7px 14px;border-radius:99px}
+.b .sum{margin:14px 16px 0;background:#fff;border-radius:18px;padding:20px 18px}
+.b .sum b{font-size:52px;font-weight:700;letter-spacing:-.03em;line-height:1}
+.b .sum span{font-size:15px;color:#8E8E93;display:block;margin-top:4px}
+.b .bar{display:flex;height:12px;border-radius:6px;overflow:hidden;gap:3px;margin-top:16px}
+.b .bar i{display:block}
+
+/* ================= C  LENS ================= */
+.c{background:#0B0F14;color:#F4F7FA;font-family:Sora,system-ui,sans-serif}
+.c .sb{color:#fff}
+.c .vf{position:absolute;inset:0;background:radial-gradient(circle at 25% 18%,rgba(255,200,120,.55),transparent 38%),radial-gradient(circle at 85% 70%,rgba(90,140,255,.35),transparent 42%),linear-gradient(170deg,#3a3126,#1a1814 60%,#0d0c0a)}
+.c .thing{position:absolute;left:50%;top:41%;transform:translate(-50%,-50%) rotate(-10deg);font-size:130px;filter:drop-shadow(0 22px 22px rgba(0,0,0,.6))}
+.c .br{position:absolute;width:48px;height:48px;border:3px solid rgba(255,255,255,.9)}
+.c .br.tl{left:66px;top:200px;border-right:0;border-bottom:0;border-radius:16px 0 0 0}
+.c .br.tr{right:66px;top:200px;border-left:0;border-bottom:0;border-radius:0 16px 0 0}
+.c .br.bl{left:66px;top:350px;border-right:0;border-top:0;border-radius:0 0 0 16px}
+.c .br.brr{right:66px;top:350px;border-left:0;border-top:0;border-radius:0 0 16px 0}
+.c .glass{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.16);backdrop-filter:blur(22px)}
+.c .top{position:absolute;top:52px;left:0;right:0;display:flex;justify-content:center}
+.c .pill{padding:9px 16px;border-radius:99px;font-size:13px;font-weight:600}
+.c .bottom{position:absolute;left:0;right:0;bottom:30px;display:flex;align-items:center;justify-content:space-between;padding:0 34px}
+.c .rbtn{width:52px;height:52px;border-radius:50%;display:flex;align-items:center;justify-content:center}
+.c .shutter{width:84px;height:84px;border-radius:50%;border:4px solid #fff;display:flex;align-items:center;justify-content:center}
+.c .shutter:after{content:"";width:64px;height:64px;border-radius:50%;background:linear-gradient(135deg,#34E0A1,#12B8A6)}
+.c .sheet{position:absolute;left:0;right:0;bottom:0;background:#12171E;border-radius:32px 32px 0 0;padding:14px 22px 26px;border-top:1px solid rgba(255,255,255,.1)}
+.c .grab{width:42px;height:5px;border-radius:3px;background:rgba(255,255,255,.25);margin:0 auto 18px}
+.c .verdict{font-size:34px;font-weight:800;line-height:1.05;letter-spacing:-.03em}
+.c .verdict em{font-style:normal;background:linear-gradient(135deg,#FFC24B,#FF8A4B);-webkit-background-clip:text;background-clip:text;color:transparent}
+.c .why{margin-top:10px;font-size:14px;line-height:1.5;color:#9AA6B2;font-weight:400}
+.c .go{margin-top:18px;height:58px;border-radius:20px;background:linear-gradient(135deg,#FFC24B,#FF8A4B);color:#2A1500;font-weight:700;font-size:16px;display:flex;align-items:center;justify-content:space-between;padding:0 20px}
+.c .go small{font-weight:600;opacity:.75;font-size:13px}
+.c .alt{margin-top:12px;display:flex;gap:10px;font-size:12px;color:#9AA6B2}
+.c .alt div{flex:1;border-radius:16px;padding:10px 12px;line-height:1.35}
+.c .alt b{display:block;color:#F4F7FA;font-weight:600;font-size:13px}
+.c .mapfull{position:absolute;inset:0}
+.c .mapfull svg.m{width:100%;height:100%;display:block}
+.c .tt{position:absolute;top:52px;left:16px;right:16px;display:flex;align-items:center;gap:12px}
+.c .tt .rbtn{width:44px;height:44px}
+.c .near{display:flex;align-items:center;gap:14px}
+.c .near .pin{width:54px;height:54px;border-radius:18px;background:linear-gradient(135deg,#FFC24B,#FF8A4B);display:flex;align-items:center;justify-content:center;font-size:26px;flex:none}
+.c .near b{font-size:17px;font-weight:700;display:block;line-height:1.2}
+.c .near span{font-size:13px;color:#9AA6B2}
+.c .more{margin-top:14px;font-size:13px;color:#9AA6B2;display:flex;flex-direction:column;gap:10px;border-top:1px solid rgba(255,255,255,.08);padding-top:12px}
+.c .more div{display:flex;justify-content:space-between}
+.c .more b{color:#F4F7FA;font-weight:600}
+.c .imp{padding:56px 22px 0}
+.c .imp h1{font-size:30px;font-weight:800;letter-spacing:-.03em;line-height:1.08}
+.c .imp h1 em{font-style:normal;background:linear-gradient(135deg,#34E0A1,#12B8A6);-webkit-background-clip:text;background-clip:text;color:transparent}
+.c .gc{margin-top:18px;border-radius:24px;padding:16px 18px}
+.c .gc b{font-size:34px;font-weight:800;letter-spacing:-.03em;display:block;line-height:1.05}
+.c .gc span{font-size:13px;color:#9AA6B2}
+.c .three{display:flex;gap:10px;margin-top:12px}
+.c .three div{flex:1;border-radius:22px;padding:14px 12px;font-size:12px;font-weight:600;color:#0B0F14;line-height:1.2}
+.c .three b{display:block;font-size:30px;font-weight:800;letter-spacing:-.03em;margin-top:6px}
+.c .ctab{position:absolute;left:0;right:0;bottom:0;height:78px;display:flex;justify-content:space-around;padding-top:12px;background:linear-gradient(transparent,#0B0F14 55%);font-size:11px;font-weight:600;color:#6c7886}
+.c .ctab div{display:flex;flex-direction:column;align-items:center;gap:3px}
+.c .ctab .on{color:#34E0A1}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-cam" viewBox="0 0 24 24"><path d="M4 8h3l1.6-2.4h6.8L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.6"/></symbol>
+    <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 19V9M10 19V5M16 19v-7M21 19H3"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+    <symbol id="i-next" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 7h12M8 12h12M8 17h12M4 7h.01M4 12h.01M4 17h.01"/></symbol>
+    <symbol id="i-walk" viewBox="0 0 24 24"><circle cx="13" cy="5" r="1.8"/><path d="M12 9l-2 4 3 2v5M12 9l3 2.5 2 .5M10 13l-2 5"/></symbol>
+    <symbol id="i-nav" viewBox="0 0 24 24"><path d="M12 3l7 17-7-4-7 4z"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17.2h.01"/></symbol>
+    <symbol id="i-leaf" viewBox="0 0 24 24"><path d="M5 19c0-8 5-13 14-14 0 9-5 14-14 14zM5 19c2-4 5-7 9-9"/></symbol>
+    <symbol id="i-gift" viewBox="0 0 24 24"><path d="M4 11h16v9H4zM3 8h18v3H3zM12 8v12M12 8c-2-4-6-3-5 0M12 8c2-4 6-3 5 0"/></symbol>
+    <symbol id="i-recycle" viewBox="0 0 24 24"><path d="M7 7l3-4 3 4M10 3v8M17 17l-3 4-3-4M14 21v-8M4 14l-1 5 5-1M20 10l1-5-5 1"/></symbol>
+    <symbol id="map-l" viewBox="0 0 340 250" preserveAspectRatio="xMidYMid slice">
+      <rect width="340" height="250" fill="#E8EEF9"/><rect x="0" y="150" width="340" height="100" fill="#DDEAD9" opacity=".0"/>
+      <path d="M-10 60 L350 90 M-10 170 L350 150 M80 -10 L110 260 M230 -10 L210 260" stroke="#fff" stroke-width="16" fill="none"/>
+      <path d="M-10 118 L350 128 M160 -10 L170 260" stroke="#fff" stroke-width="8" fill="none"/>
+      <rect x="248" y="170" width="70" height="50" rx="14" fill="#CFE7D3"/><rect x="20" y="180" width="46" height="40" rx="12" fill="#CFE7D3"/>
+      <circle cx="170" cy="130" r="16" fill="#3B6BFF" opacity=".18"/><circle cx="170" cy="130" r="7" fill="#3B6BFF" stroke="#fff" stroke-width="3"/>
+    </symbol>
+    <symbol id="map-d" viewBox="0 0 340 700" preserveAspectRatio="xMidYMid slice">
+      <rect width="340" height="700" fill="#10161d"/>
+      <path d="M-10 120 L350 170 M-10 300 L350 270 M70 -10 L120 710 M250 -10 L215 710 M-10 470 L350 500" stroke="#1d2631" stroke-width="20" fill="none"/>
+      <path d="M-10 220 L350 230 M170 -10 L180 710 M-10 400 L350 380" stroke="#18202a" stroke-width="9" fill="none"/>
+      <rect x="260" y="330" width="70" height="60" rx="16" fill="#112a22"/><rect x="14" y="320" width="50" height="50" rx="14" fill="#112a22"/>
+      <circle cx="170" cy="300" r="28" fill="#34E0A1" opacity=".12"/><circle cx="170" cy="300" r="7" fill="#34E0A1" stroke="#0B0F14" stroke-width="3"/>
+    </symbol>
+  </defs>
+</svg>
+
+<div class="wrap">
+<input type="radio" name="d" id="ta" checked>
+<input type="radio" name="d" id="tb">
+<input type="radio" name="d" id="tc">
+<div class="tabs">
+  <label for="ta">A · Pebble</label>
+  <label for="tb">B · Clean</label>
+  <label for="tc">C · Lens</label>
+</div>
+
+<div class="stage">
+
+<!-- ======================= A: PEBBLE ======================= -->
+<section class="panel pa">
+<p class="note"><b>Friendly and playful.</b> Soft, rounded shapes, one bright colour per action, and chunky rounded type. Feels like a game or a food-sharing app, so nobody is nervous opening it. Risk: it can feel lightweight, and a hazard warning needs extra care to stay serious.</p>
+<div class="grid">
+
+<div><div class="phone a">
+  <div class="sb"><span>9:41</span><i></i></div>
+  <div class="pad">
+    <h1>What are you about to throw out?</h1>
+    <p class="sub">Point at it. We'll tell you the best thing to do.</p>
+    <div class="cam"><span class="thing">🔋</span><b class="br tl"></b><b class="br tr"></b><b class="br bl"></b><b class="br brr"></b></div>
+    <div class="shutter"></div>
+    <div class="link">Not sure? Pick from a list</div>
+  </div>
+  <div class="tabbar"><div class="on"><svg class="ic"><use href="#i-cam"/></svg>Scan</div><div><svg class="ic"><use href="#i-chart"/></svg>My impact</div></div>
+</div><div class="cap">Scan</div></div>
+
+<div><div class="phone a">
+  <div class="sb"><span>9:41</span><i></i></div>
+  <div class="pad">
+    <div class="back"><svg class="ic"><use href="#i-back"/></svg></div>
+    <div class="medal">🔋</div>
+    <h1>Lithium battery</h1>
+    <span class="chip">We're pretty sure</span>
+    <div class="hero"><h2>Don't bin it. Take it to a drop-off.</h2><p>Lithium batteries can start fires in the trash truck.</p>
+      <button class="btn">Show me where <svg class="ic"><use href="#i-next"/></svg></button></div>
+    <div class="off"><div>Use it<small>Not for batteries</small></div><div>Give it<small>Not for batteries</small></div></div>
+  </div>
+</div><div class="cap">Result: a hazardous item</div></div>
+
+<div><div class="phone a">
+  <div class="sb"><span>9:41</span><i></i></div>
+  <div class="map" style="position:absolute;inset:0 0 auto 0;height:330px"><svg class="m" style="height:330px"><use href="#map-l"/></svg>
+    <div style="position:absolute;left:96px;top:92px;width:40px;height:40px;border-radius:14px 14px 14px 4px;background:#F59E0B;display:flex;align-items:center;justify-content:center;font-size:20px;box-shadow:0 6px 12px rgba(245,158,11,.5);transform:rotate(-8deg)">🔋</div>
+    <div style="position:absolute;left:236px;top:196px;width:34px;height:34px;border-radius:12px 12px 12px 4px;background:#fff;display:flex;align-items:center;justify-content:center;font-size:17px;box-shadow:0 6px 12px rgba(40,70,160,.25)">🔋</div>
+    <div class="back" style="position:absolute;left:20px;top:50px"><svg class="ic"><use href="#i-back"/></svg></div></div>
+  <div class="sheet" style="height:410px">
+    <div class="place"><div class="pin">📚</div><div><b>Boston Public Library, Copley</b><span><svg class="ic" style="width:15px;height:15px;vertical-align:-2px"><use href="#i-walk"/></svg> 14 min walk · 0.7 mi</span></div></div>
+    <div class="tip">💡 Tape over both ends of the battery before you go.</div>
+    <div class="pair"><button class="btn">Directions</button></div>
+    <div style="margin-top:16px;font-weight:800;font-size:14px;color:#5B6B8C">Also nearby</div>
+    <div class="place" style="margin-top:10px"><div class="pin" style="width:42px;height:42px;font-size:20px;background:#EEF3FF">🛒</div><div><b style="font-size:15px">Whole Foods, Fenway</b><span>0.9 mi</span></div></div>
+    <button class="btn ghost" style="margin-top:14px;height:50px">I dropped it off ✓</button>
+  </div>
+</div><div class="cap">Where to take it</div></div>
+
+<div><div class="phone a">
+  <div class="sb"><span>9:41</span><i></i></div>
+  <div class="pad">
+    <h1>You kept 23 things out of the trash</h1>
+    <div class="ring"><div><b>23</b><span>things saved</span></div></div>
+    <div class="tiers">
+      <div style="background:#DDF6EA;color:#0C7A50">6<small>used</small></div>
+      <div style="background:#E3EAFF;color:#2A4FD0">5<small>given</small></div>
+      <div style="background:#FFF0CC;color:#9A5B00">12<small>tossed right</small></div>
+    </div>
+    <div class="big"><b>8.4 kg</b> kept out of landfill.<br>About a 80 km drive in CO₂ saved (rough estimate).</div>
+  </div>
+  <div class="tabbar"><div><svg class="ic"><use href="#i-cam"/></svg>Scan</div><div class="on"><svg class="ic"><use href="#i-chart"/></svg>My impact</div></div>
+</div><div class="cap">My impact</div></div>
+
+</div></section>
+
+<!-- ======================= B: CLEAN ======================= -->
+<section class="panel pb">
+<p class="note"><b>Looks like a built-in Apple app.</b> White and light grey, big titles, grouped lists, one green accent. It's the most familiar thing on a phone, so nobody has to learn it. Risk: least personality, and it could be mistaken for any other utility.</p>
+<div class="grid">
+
+<div><div class="phone b">
+  <div class="sb"><span>9:41</span><i></i></div>
+  <div class="nav"><h1>Scan</h1><div class="cap2">Point at anything you're about to throw out.</div></div>
+  <div class="cam"><span class="thing">🔋</span><span class="hint">Hold steady, then tap the button</span></div>
+  <div class="shutter"></div>
+  <div class="foot" style="text-align:center;padding-top:14px;color:#0A8F5F;font-size:15px;font-weight:600">Choose from a list instead</div>
+  <div class="tb"><div class="on"><svg class="ic"><use href="#i-cam"/></svg>Scan</div><div><svg class="ic"><use href="#i-chart"/></svg>Impact</div></div>
+</div><div class="cap">Scan</div></div>
+
+<div><div class="phone b">
+  <div class="sb"><span>9:41</span><i></i></div>
+  <div class="chev"><svg class="ic"><use href="#i-back"/></svg>Scan</div>
+  <div class="hdr"><div class="tile">🔋</div><div><b>Lithium battery</b><span>We're pretty sure</span></div></div>
+  <div class="grp">
+    <div class="row"><div class="ico" style="background:#F59E0B"><svg class="ic" style="width:18px;height:18px"><use href="#i-alert"/></svg></div><div class="t"><b style="font-weight:600">Don't put it in the bin</b><small>It can catch fire in a trash truck.</small></div></div>
+    <div class="row"><div class="ico" style="background:#0A8F5F"><svg class="ic" style="width:18px;height:18px"><use href="#i-recycle"/></svg></div><div class="t"><b style="font-weight:600">Take it to a drop-off</b><small>The nearest is 0.7 mi away.</small></div><svg class="ic ch" style="width:18px"><use href="#i-next"/></svg></div>
+  </div>
+  <div class="btn">Find a drop-off</div>
+  <div class="foot" style="padding-top:14px">Use it and Give it aren't available for batteries.</div>
+</div><div class="cap">Result: a hazardous item</div></div>
+
+<div><div class="phone b">
+  <div class="sb"><span>9:41</span><i></i></div>
+  <div class="chev"><svg class="ic"><use href="#i-back"/></svg>Result</div>
+  <div class="nav" style="padding-top:2px"><h1 style="font-size:28px">Drop-offs near you</h1></div>
+  <div class="map"><svg class="m"><use href="#map-l"/></svg>
+    <div style="position:absolute;left:92px;top:60px;width:30px;height:30px;border-radius:50%;background:#0A8F5F;border:3px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.3)"></div>
+    <div style="position:absolute;left:232px;top:128px;width:30px;height:30px;border-radius:50%;background:#0A8F5F;border:3px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.3)"></div></div>
+  <div class="grp">
+    <div class="row"><div class="t"><b style="font-weight:600">Boston Public Library, Copley</b><small>0.7 mi · 700 Boylston St</small></div><span class="dir">Directions</span></div>
+    <div class="row"><div class="t"><b style="font-weight:600">Whole Foods Market, Fenway</b><small>0.9 mi · 15 Westland Ave</small></div><span class="dir">Directions</span></div>
+  </div>
+  <div class="foot" style="padding-top:12px">Tape over both ends of the battery before you go.</div>
+  <div class="btn" style="position:absolute;left:0;right:0;bottom:24px">I dropped it off</div>
+</div><div class="cap">Where to take it</div></div>
+
+<div><div class="phone b">
+  <div class="sb"><span>9:41</span><i></i></div>
+  <div class="nav"><h1>Impact</h1><div class="cap2">What you've kept out of the trash.</div></div>
+  <div class="sum"><b>23</b><span>things kept out of the trash</span>
+    <div class="bar"><i style="width:26%;background:#34C759"></i><i style="width:22%;background:#0A84FF"></i><i style="width:52%;background:#FF9F0A"></i></div></div>
+  <div class="grp">
+    <div class="row"><div class="ico" style="background:#34C759"><svg class="ic" style="width:18px;height:18px"><use href="#i-leaf"/></svg></div><div class="t">Used</div><span style="color:#8E8E93">6</span></div>
+    <div class="row"><div class="ico" style="background:#0A84FF"><svg class="ic" style="width:18px;height:18px"><use href="#i-gift"/></svg></div><div class="t">Given</div><span style="color:#8E8E93">5</span></div>
+    <div class="row"><div class="ico" style="background:#FF9F0A"><svg class="ic" style="width:18px;height:18px"><use href="#i-recycle"/></svg></div><div class="t">Tossed the right way</div><span style="color:#8E8E93">12</span></div>
+  </div>
+  <div class="grp">
+    <div class="row"><div class="t">Kept out of landfill</div><span style="color:#8E8E93">8.4 kg</span></div>
+    <div class="row"><div class="t">CO₂ avoided <small>Rough estimate</small></div><span style="color:#8E8E93">21 kg</span></div>
+  </div>
+  <div class="tb"><div><svg class="ic"><use href="#i-cam"/></svg>Scan</div><div class="on"><svg class="ic"><use href="#i-chart"/></svg>Impact</div></div>
+</div><div class="cap">Impact</div></div>
+
+</div></section>
+
+<!-- ======================= C: LENS ======================= -->
+<section class="panel pc">
+<p class="note"><b>The camera is the app.</b> The photo fills the screen and the answer slides up over it as one big sentence. Dark and glassy, so it looks premium in a demo video. Risk: dark UI is harder to read outdoors in sun, and it's the biggest rebuild.</p>
+<div class="grid">
+
+<div><div class="phone c">
+  <div class="vf"></div><span class="thing">🔋</span>
+  <b class="br tl"></b><b class="br tr"></b><b class="br bl"></b><b class="br brr"></b>
+  <div class="sb"><span>9:41</span><i></i></div>
+  <div class="top"><span class="pill glass">Point at one item</span></div>
+  <div class="bottom">
+    <div class="rbtn glass"><svg class="ic"><use href="#i-list"/></svg></div>
+    <div class="shutter"></div>
+    <div class="rbtn glass"><svg class="ic"><use href="#i-chart"/></svg></div>
+  </div>
+</div><div class="cap">Scan</div></div>
+
+<div><div class="phone c">
+  <div class="vf"></div><span class="thing" style="top:25%;font-size:110px">🔋</span>
+  <div class="sb"><span>9:41</span><i></i></div>
+  <div class="top"><span class="pill glass">Lithium battery · pretty sure</span></div>
+  <div class="sheet" style="height:372px">
+    <div class="grab"></div>
+    <div class="verdict">Not in the bin.<br><em>Take it to a drop&#8209;off.</em></div>
+    <p class="why">Lithium batteries can start fires in trash trucks. Tape both ends first.</p>
+    <div class="go"><span>Find nearest drop-off</span><small>0.7 mi</small></div>
+    <div class="alt"><div class="glass"><b>Use it</b>Not for batteries</div><div class="glass"><b>Give it</b>Not for batteries</div></div>
+  </div>
+</div><div class="cap">Result: a hazardous item</div></div>
+
+<div><div class="phone c">
+  <div class="mapfull"><svg class="m"><use href="#map-d"/></svg>
+    <div style="position:absolute;left:92px;top:150px;width:38px;height:38px;border-radius:50% 50% 50% 4px;transform:rotate(-45deg);background:linear-gradient(135deg,#FFC24B,#FF8A4B);box-shadow:0 0 0 6px rgba(255,194,75,.2)"></div>
+    <div style="position:absolute;left:226px;top:250px;width:30px;height:30px;border-radius:50% 50% 50% 4px;transform:rotate(-45deg);background:#fff;opacity:.85"></div></div>
+  <div class="sb"><span>9:41</span><i></i></div>
+  <div class="tt"><div class="rbtn glass"><svg class="ic"><use href="#i-back"/></svg></div><span class="pill glass">Battery drop-offs</span></div>
+  <div class="sheet" style="height:318px">
+    <div class="grab"></div>
+    <div class="near"><div class="pin">📚</div><div><b>Boston Public Library, Copley</b><span>14 min walk · 700 Boylston St</span></div></div>
+    <div class="go" style="margin-top:16px"><span>Get directions</span><small>0.7 mi</small></div>
+    <div class="more"><div><span>Whole Foods, Fenway</span><b>0.9 mi</b></div><div><span>Back Bay Fire Station</span><b>1.1 mi</b></div></div>
+  </div>
+</div><div class="cap">Where to take it</div></div>
+
+<div><div class="phone c">
+  <div class="sb"><span>9:41</span><i></i></div>
+  <div class="imp">
+    <h1>23 things kept <em>out of the trash</em></h1>
+    <div class="gc glass"><b>8.4 kg</b><span>kept out of landfill · 21 kg CO₂ avoided (rough estimate)</span></div>
+    <div class="three">
+      <div style="background:linear-gradient(135deg,#34E0A1,#12B8A6)">Used<b>6</b></div>
+      <div style="background:linear-gradient(135deg,#8BA3FF,#A98BFF)">Given<b>5</b></div>
+      <div style="background:linear-gradient(135deg,#FFC24B,#FF8A4B)">Tossed right<b>12</b></div>
+    </div>
+    <div class="gc glass" style="margin-top:12px"><span>Latest</span><div style="margin-top:8px;font-size:14px;line-height:1.7">🔋 Battery · took to Copley library<br>🍌 Bananas · made banana bread<br>🧥 Coat · given to a neighbour</div></div>
+  </div>
+  <div class="ctab"><div><svg class="ic"><use href="#i-cam"/></svg>Scan</div><div class="on"><svg class="ic"><use href="#i-chart"/></svg>Impact</div></div>
+</div><div class="cap">Impact</div></div>
+
+</div></section>
+
+</div>
+</div>
+</body>
+</html>

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -7,33 +8,22 @@ import 'package:geolocator/geolocator.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/decision_engine.dart';
+import '../../core/haptics.dart';
 import '../../core/models.dart';
 import '../../data/scan_api.dart';
 import '../../providers.dart';
+import '../../theme/motion.dart';
 import '../../theme/tokens.dart';
+import '../../widgets/widgets.dart';
 import '../result/result_args.dart';
 import '../shared/kind_icon.dart';
 import 'camera_gateway.dart';
 
-const Color _camBackground = Tokens.camBackground;
-const Color _camMuted = Tokens.camMuted;
-
-/// True while the Scan tab shows the camera (dark ground), false on the
-/// "Camera is off" page; the shell reads it to pick the nav bar's look.
-final cameraBackdropProvider =
-    NotifierProvider<CameraBackdrop, bool>(CameraBackdrop.new);
-
-class CameraBackdrop extends Notifier<bool> {
-  @override
-  bool build() => true;
-
-  void set(bool dark) => state = dark;
-}
-
 /// Last scans, newest first. Errors read as an empty list: the strip is a
 /// convenience and must never break the screen.
-final recentScansProvider =
-    FutureProvider.autoDispose<List<ScanResult>>((ref) async {
+final recentScansProvider = FutureProvider.autoDispose<List<ScanResult>>((
+  ref,
+) async {
   try {
     return await ref.watch(scanCacheProvider).recent(limit: 10);
   } catch (_) {
@@ -52,6 +42,14 @@ class ScanScreen extends ConsumerStatefulWidget {
   static const Key shutterKey = ValueKey('shutter');
   @visibleForTesting
   static const Key progressKey = ValueKey('identify-progress');
+  @visibleForTesting
+  static const Key pickFromListKey = ValueKey('pick-from-list');
+  @visibleForTesting
+  static const Key aiOffKey = ValueKey('scan-ai-off');
+  @visibleForTesting
+  static const Key aiOffSettingsKey = ValueKey('scan-ai-off-settings');
+  @visibleForTesting
+  static const Key recentStripKey = ValueKey('recent-strip');
 
   @override
   ConsumerState<ScanScreen> createState() => _ScanScreenState();
@@ -59,7 +57,7 @@ class ScanScreen extends ConsumerStatefulWidget {
 
 class _ScanScreenState extends ConsumerState<ScanScreen>
     with WidgetsBindingObserver {
-  late final CameraGateway _camera = ref.read(cameraGatewayProvider);
+  late final CameraGateway _camera;
   _CameraStatus _status = _CameraStatus.starting;
   int _initGeneration = 0;
   bool _identifying = false;
@@ -84,11 +82,22 @@ class _ScanScreenState extends ConsumerState<ScanScreen>
   bool _wantCamera = true;
   GoRouter? _router;
 
+  /// Settings > "Identify items with AI". Off means the camera never starts
+  /// and no photo is taken or sent anywhere.
+  bool _aiOn = true;
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _startCamera();
+    _camera = ref.read(cameraGatewayProvider);
+    _aiOn = ref.read(settingsProvider).identifyWithAi;
+    if (_aiOn) {
+      _startCamera();
+    } else {
+      _wantCamera = false;
+      _status = _CameraStatus.released;
+    }
   }
 
   @override
@@ -161,7 +170,7 @@ class _ScanScreenState extends ConsumerState<ScanScreen>
 
   /// Starts or releases the camera when "should it run" changes.
   void _syncCamera() {
-    final want = _visible && _foreground;
+    final want = _visible && _foreground && _aiOn;
     if (want == _wantCamera) return;
     _wantCamera = want;
     if (want) {
@@ -176,7 +185,7 @@ class _ScanScreenState extends ConsumerState<ScanScreen>
           break;
       }
     } else if (_status == _CameraStatus.ready ||
-        (_status == _CameraStatus.starting && !_visible)) {
+        (_status == _CameraStatus.starting && (!_visible || !_aiOn))) {
       // A start that is only interrupted by the app pausing is left alone:
       // on Android the permission prompt pauses the app mid-init.
       _releaseCamera();
@@ -210,18 +219,30 @@ class _ScanScreenState extends ConsumerState<ScanScreen>
 
   void _setStatus(_CameraStatus status) {
     setState(() => _status = status);
-    // Deferred: this can run from initState, where provider writes are not
-    // allowed.
-    scheduleMicrotask(() {
-      if (!mounted) return;
-      ref
-          .read(cameraBackdropProvider.notifier)
-          .set(status != _CameraStatus.denied);
-    });
+  }
+
+  void _onAiSettingChanged(bool on) {
+    if (on == _aiOn) return;
+    _aiOn = on;
+    if (!on) {
+      // Drop anything in flight: its result must not be shown.
+      _attempt++;
+      if (_identifying || _frozenFrame != null) {
+        setState(() {
+          _identifying = false;
+          _frozenFrame = null;
+        });
+      }
+    }
+    _syncCamera();
+    if (mounted) setState(() {});
   }
 
   Future<void> _onShutter() async {
+    // Never capture or upload with AI scanning off, whatever the UI state.
+    if (!ref.read(settingsProvider).identifyWithAi) return;
     if (_identifying || _status != _CameraStatus.ready) return;
+    tapHaptic(ref);
     final attempt = ++_attempt;
     setState(() => _identifying = true);
 
@@ -237,6 +258,7 @@ class _ScanScreenState extends ConsumerState<ScanScreen>
       return;
     }
     if (!mounted || attempt != _attempt) return;
+    successHaptic(ref);
     setState(() => _frozenFrame = bytes);
 
     ScanOutcome outcome;
@@ -268,7 +290,7 @@ class _ScanScreenState extends ConsumerState<ScanScreen>
 
     final result = outcome.result;
     final args = result != null
-        ? ResultArgs(scan: result)
+        ? ResultArgs(scan: result, photo: bytes)
         : ResultArgs(failure: outcome.failure ?? ScanFailure.unrecognized);
     ref.invalidate(recentScansProvider);
     // The frozen frame and progress stay up under the route transition;
@@ -281,69 +303,136 @@ class _ScanScreenState extends ConsumerState<ScanScreen>
 
   @override
   Widget build(BuildContext context) {
-    if (_status == _CameraStatus.denied) return const _CameraOff();
-    return Scaffold(
-      backgroundColor: _camBackground,
-      body: _buildCamera(context),
+    ref.listen<bool>(
+      settingsProvider.select((s) => s.identifyWithAi),
+      (_, on) => _onAiSettingChanged(on),
     );
-  }
+    if (!_aiOn) return const _AiOff();
+    if (_status == _CameraStatus.denied) return const _CameraOff();
 
-  Widget _buildCamera(BuildContext context) {
-    final reduced = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
     final ready = _status == _CameraStatus.ready;
-    final bracketColor = _identifying ? Tokens.toss : Tokens.paper;
-    final frame = _frozenFrame;
-
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        if (ready) Positioned.fill(child: _camera.preview()),
-        if (frame != null)
-          Positioned.fill(
-            child: Image.memory(
-              frame,
-              fit: BoxFit.cover,
-              gaplessPlayback: true,
-              errorBuilder: (_, _, _) => const SizedBox.shrink(),
-            ),
-          ),
-        if (_status == _CameraStatus.starting)
-          const Center(child: CircularProgressIndicator(color: Tokens.paper)),
-        SafeArea(
-          child: Stack(
-            children: [
-              for (final corner in _Corner.values)
-                Positioned(
-                  left: corner.left ? 48 : null,
-                  right: corner.left ? null : 48,
-                  top: corner.top ? 72 : null,
-                  bottom: corner.top ? null : 200,
-                  child: _Bracket(corner: corner, color: bracketColor),
-                ),
-              Positioned(
-                top: 14,
-                left: 0,
-                right: 0,
-                child: Center(
-                  child: _HintPill(
-                    text: _identifying
-                        ? 'Identifying…'
-                        : "Point at something you're about to throw out",
+    return PebbleScaffold(
+      title: 'What are you about to throw out?',
+      subtitle: "Point at it. We'll tell you the best thing to do.",
+      actions: const [PebbleGearButton()],
+      scroll: false,
+      padding: EdgeInsets.zero,
+      body: LayoutBuilder(
+        builder: (context, constraints) {
+          final scans = ref.watch(recentScansProvider).value;
+          final hasRecent = !_identifying && (scans?.isNotEmpty ?? false);
+          // Room left for the card once the link and the strip are placed.
+          final below = _kLinkHeight + (hasRecent ? _kRecentHeight : 0);
+          final bottomInset = MediaQuery.paddingOf(context).bottom;
+          final stageHeight = math.max(
+            260.0,
+            constraints.maxHeight - below - bottomInset - 8,
+          );
+          return SingleChildScrollView(
+            physics: const ClampingScrollPhysics(),
+            padding: EdgeInsets.only(bottom: bottomInset + 8),
+            child: Column(
+              children: [
+                SizedBox(
+                  height: stageHeight,
+                  child: _Stage(
+                    camera: ready ? _camera.preview() : null,
+                    starting: _status == _CameraStatus.starting,
+                    frame: _frozenFrame,
+                    identifying: _identifying,
+                    shutterEnabled: ready && !_identifying,
+                    onShutter: _onShutter,
                   ),
                 ),
-              ),
-              Positioned(
-                left: 0,
-                right: 0,
-                bottom: 0,
-                child: _BottomPanel(
-                  identifying: _identifying,
-                  reducedMotion: reduced,
-                  shutterEnabled: ready && !_identifying,
-                  onShutter: _onShutter,
+                _PickFromListLink(
+                  onTap: () {
+                    tapHaptic(ref);
+                    context.push('/result', extra: const ResultArgs());
+                  },
                 ),
+                if (hasRecent) const _RecentStrip(),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+const double _kLinkHeight = 52;
+const double _kRecentHeight = 64;
+const double _kShutter = 76;
+
+/// The big rounded camera card with the shutter overlapping its bottom edge.
+class _Stage extends StatelessWidget {
+  const _Stage({
+    required this.camera,
+    required this.starting,
+    required this.frame,
+    required this.identifying,
+    required this.shutterEnabled,
+    required this.onShutter,
+  });
+
+  final Widget? camera;
+  final bool starting;
+  final Uint8List? frame;
+  final bool identifying;
+  final bool shutterEnabled;
+  final VoidCallback onShutter;
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Positioned(
+          left: Tokens.pagePad,
+          right: Tokens.pagePad,
+          top: 14,
+          bottom: _kShutter / 2,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(Tokens.rSheet),
+              boxShadow: Tokens.cardShadow,
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(Tokens.rSheet),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  const ColoredBox(color: Tokens.ink),
+                  ?camera,
+                  if (frame != null)
+                    Image.memory(
+                      frame!,
+                      fit: BoxFit.cover,
+                      gaplessPlayback: true,
+                      errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                    ),
+                  if (starting)
+                    const Center(
+                      child: CircularProgressIndicator(
+                        color: Colors.white,
+                        strokeWidth: 3,
+                      ),
+                    ),
+                  if (identifying)
+                    ColoredBox(color: Tokens.ink.withValues(alpha: 0.38)),
+                  const _Brackets(),
+                  if (identifying) const _IdentifyingCard(),
+                ],
               ),
-            ],
+            ),
+          ),
+        ),
+        Positioned(
+          left: 0,
+          right: 0,
+          bottom: 0,
+          child: Center(
+            child: _Shutter(enabled: shutterEnabled, onTap: onShutter),
           ),
         ),
       ],
@@ -351,28 +440,28 @@ class _ScanScreenState extends ConsumerState<ScanScreen>
   }
 }
 
-class _HintPill extends StatelessWidget {
-  const _HintPill({required this.text});
-
-  final String text;
+/// White rounded corner brackets, inset from the card's edge.
+class _Brackets extends StatelessWidget {
+  const _Brackets();
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 16),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      decoration: BoxDecoration(
-        color: _camBackground.withValues(alpha: 0.72),
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Text(
-        text,
-        textAlign: TextAlign.center,
-        style: const TextStyle(
-          fontFamily: Tokens.bodyFont,
-          fontSize: 14,
-          color: Tokens.paper,
-        ),
+    const inset = 26.0;
+    return ExcludeSemantics(
+      child: Stack(
+        children: [
+          for (final corner in _Corner.values)
+            Positioned(
+              left: corner.left ? inset : null,
+              right: corner.left ? null : inset,
+              top: corner.top ? inset : null,
+              bottom: corner.top ? null : inset,
+              child: CustomPaint(
+                size: const Size(42, 42),
+                painter: _BracketPainter(corner: corner),
+              ),
+            ),
+        ],
       ),
     );
   }
@@ -389,37 +478,20 @@ enum _Corner {
   final bool top;
 }
 
-class _Bracket extends StatelessWidget {
-  const _Bracket({required this.corner, required this.color});
-
-  final _Corner corner;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return ExcludeSemantics(
-      child: CustomPaint(
-        size: const Size(34, 34),
-        painter: _BracketPainter(corner: corner, color: color),
-      ),
-    );
-  }
-}
-
 class _BracketPainter extends CustomPainter {
-  _BracketPainter({required this.corner, required this.color});
+  _BracketPainter({required this.corner});
 
   final _Corner corner;
-  final Color color;
 
   @override
   void paint(Canvas canvas, Size size) {
-    const stroke = 3.0;
+    const stroke = 5.0;
+    const radius = 18.0;
     final paint = Paint()
-      ..color = color
+      ..color = Colors.white.withValues(alpha: 0.95)
       ..style = PaintingStyle.stroke
       ..strokeWidth = stroke
-      ..strokeCap = StrokeCap.butt;
+      ..strokeCap = StrokeCap.round;
     // Draw the top-left shape, mirrored for the other corners.
     canvas.save();
     if (!corner.left) {
@@ -433,87 +505,150 @@ class _BracketPainter extends CustomPainter {
     const inset = stroke / 2;
     final path = Path()
       ..moveTo(inset, size.height)
-      ..lineTo(inset, 6 + inset)
-      ..quadraticBezierTo(inset, inset, 6 + inset, inset)
+      ..lineTo(inset, radius + inset)
+      ..quadraticBezierTo(inset, inset, radius + inset, inset)
       ..lineTo(size.width, inset);
     canvas.drawPath(path, paint);
     canvas.restore();
   }
 
   @override
-  bool shouldRepaint(_BracketPainter old) =>
-      old.color != color || old.corner != corner;
+  bool shouldRepaint(_BracketPainter old) => old.corner != corner;
 }
 
-class _BottomPanel extends ConsumerWidget {
-  const _BottomPanel({
-    required this.identifying,
-    required this.reducedMotion,
-    required this.shutterEnabled,
-    required this.onShutter,
-  });
-
-  final bool identifying;
-  final bool reducedMotion;
-  final bool shutterEnabled;
-  final VoidCallback onShutter;
+/// The friendly "working on it" card over the frozen frame.
+class _IdentifyingCard extends StatelessWidget {
+  const _IdentifyingCard();
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(18, 10, 18, 18),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [Colors.transparent, _camBackground],
-          stops: const [0, 0.38],
-        ),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (identifying) ...[
-            _Progress(reducedMotion: reducedMotion),
-            const SizedBox(height: 12),
-            const Text(
-              'This can take a few seconds. Times out after 8.',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontFamily: Tokens.bodyFont,
-                fontSize: 13,
-                color: _camMuted,
+  Widget build(BuildContext context) {
+    // Scales down rather than overflowing on a short card at large text.
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(28),
+        child: FittedBox(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 260),
+            child: PebbleCard(
+              radius: Tokens.rHero,
+              padding: const EdgeInsets.fromLTRB(22, 20, 22, 20),
+              semanticLabel: 'Taking a look. This can take up to 8 seconds.',
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const _ThinkingDots(),
+                  const SizedBox(height: 14),
+                  const Text(
+                    'Taking a look…',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontFamily: Tokens.fontFamily,
+                      fontWeight: FontWeight.w900,
+                      fontSize: 19,
+                      color: Tokens.ink,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  const Text(
+                    'This can take a few seconds. Times out after 8.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontFamily: Tokens.fontFamily,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 14,
+                      height: 1.3,
+                      color: Tokens.muted,
+                    ),
+                  ),
+                ],
               ),
             ),
-          ] else
-            const _RecentStrip(),
-          const SizedBox(height: 12),
-          Center(
-            child: _Shutter(enabled: shutterEnabled, onTap: onShutter),
           ),
-        ],
+        ),
       ),
     );
   }
 }
 
-class _Progress extends StatelessWidget {
-  const _Progress({required this.reducedMotion});
+/// Three dots that bounce in turn; still (and half faded) when motion is
+/// reduced.
+class _ThinkingDots extends StatefulWidget {
+  const _ThinkingDots();
 
-  final bool reducedMotion;
+  @override
+  State<_ThinkingDots> createState() => _ThinkingDotsState();
+}
+
+class _ThinkingDotsState extends State<_ThinkingDots>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1100),
+  );
+
+  static const _colors = [Tokens.use, Tokens.give, Tokens.toss];
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (motionReduced(context)) {
+      _controller.stop();
+    } else if (!_controller.isAnimating) {
+      _controller.repeat();
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    return ClipRRect(
-      key: ScanScreen.progressKey,
-      borderRadius: BorderRadius.circular(3),
-      child: LinearProgressIndicator(
-        // Static 62% bar when animations are off, as in the design.
-        value: reducedMotion ? 0.62 : null,
-        minHeight: 6,
-        backgroundColor: const Color(0xFF2A332E),
-        color: Tokens.paper,
+    final reduced = motionReduced(context);
+    return ExcludeSemantics(
+      child: SizedBox(
+        key: ScanScreen.progressKey,
+        height: 30,
+        child: AnimatedBuilder(
+          animation: _controller,
+          builder: (context, _) => Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (var i = 0; i < 3; i++)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 5),
+                  child: Transform.translate(
+                    offset: Offset(
+                      0,
+                      reduced
+                          ? 0
+                          : -10 *
+                                math.max(
+                                  0,
+                                  math.sin(
+                                    (_controller.value - i * 0.16) *
+                                        2 *
+                                        math.pi,
+                                  ),
+                                ),
+                    ),
+                    child: Container(
+                      width: 14,
+                      height: 14,
+                      decoration: BoxDecoration(
+                        color: reduced
+                            ? _colors[i].withValues(alpha: 0.6)
+                            : _colors[i],
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -531,26 +666,70 @@ class _Shutter extends StatelessWidget {
       button: true,
       enabled: enabled,
       label: 'Scan item',
+      excludeSemantics: true,
+      onTap: enabled ? onTap : null,
       child: Opacity(
-        opacity: enabled ? 1 : 0.35,
-        child: GestureDetector(
+        opacity: enabled ? 1 : 0.45,
+        child: PressScale(
           key: ScanScreen.shutterKey,
-          behavior: HitTestBehavior.opaque,
           onTap: enabled ? onTap : null,
+          scale: 0.9,
           child: Container(
-            width: 76,
-            height: 76,
+            width: _kShutter,
+            height: _kShutter,
+            alignment: Alignment.center,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              border: Border.all(color: Tokens.paper, width: 4),
+              color: Tokens.ink,
+              boxShadow: [
+                // A bg-coloured ring so the shutter reads as cut out of the
+                // card, then a soft drop shadow in the ink hue.
+                const BoxShadow(color: Tokens.bg, spreadRadius: 8),
+                ...Tokens.shadow(Tokens.ink, blur: 24, dy: 12, alpha: 0.35),
+              ],
             ),
-            alignment: Alignment.center,
             child: Container(
-              width: 58,
-              height: 58,
+              width: 34,
+              height: 34,
               decoration: const BoxDecoration(
                 shape: BoxShape.circle,
-                color: Tokens.paper,
+                color: Colors.white,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// "Not sure? Pick from a list": the quiet way in that needs no camera.
+class _PickFromListLink extends StatelessWidget {
+  const _PickFromListLink({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    const text = 'Not sure? Pick from a list';
+    return PressScale(
+      key: ScanScreen.pickFromListKey,
+      onTap: onTap,
+      semanticLabel: text,
+      excludeSemantics: true,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: _kLinkHeight),
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+            child: Text(
+              text,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontFamily: Tokens.fontFamily,
+                fontWeight: FontWeight.w800,
+                fontSize: 15,
+                color: Tokens.giveInk,
               ),
             ),
           ),
@@ -570,34 +749,41 @@ class _RecentStrip extends ConsumerWidget {
     final rules = ref.watch(ruleBookProvider).value;
 
     return SizedBox(
-      height: 48,
+      key: ScanScreen.recentStripKey,
+      height: _kRecentHeight,
       child: Row(
         children: [
           const Padding(
-            padding: EdgeInsets.only(right: 12),
+            padding: EdgeInsets.only(left: Tokens.pagePad, right: 10),
             child: Text(
               'Recent',
               style: TextStyle(
-                fontFamily: Tokens.bodyFont,
-                fontSize: 13,
-                color: _camMuted,
+                fontFamily: Tokens.fontFamily,
+                fontWeight: FontWeight.w800,
+                fontSize: 14,
+                color: Tokens.muted,
               ),
             ),
           ),
           Expanded(
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.only(right: Tokens.pagePad),
               itemCount: scans.length,
-              separatorBuilder: (_, _) => const SizedBox(width: 4),
+              separatorBuilder: (_, _) => const SizedBox(width: 6),
               itemBuilder: (context, i) {
                 final scan = scans[i];
-                final options = decide(scan, rules?.byId(scan.categoryId));
+                final rule = rules?.byId(scan.categoryId);
+                final options = decide(scan, rule);
                 return _MiniTile(
                   key: ValueKey('recent-tile-$i'),
+                  index: i,
                   scan: scan,
+                  emoji: (rule?.emoji.isNotEmpty ?? false) ? rule!.emoji : null,
                   tier: options.isEmpty ? null : options.first.tier,
-                  onTap: () async {
-                    await context.push('/result', extra: ResultArgs(scan: scan));
+                  onTap: () {
+                    tapHaptic(ref);
+                    context.push('/result', extra: ResultArgs(scan: scan));
                   },
                 );
               },
@@ -612,43 +798,61 @@ class _RecentStrip extends ConsumerWidget {
 class _MiniTile extends StatelessWidget {
   const _MiniTile({
     super.key,
+    required this.index,
     required this.scan,
+    required this.emoji,
     required this.tier,
     required this.onTap,
   });
 
+  final int index;
   final ScanResult scan;
+  final String? emoji;
   final Tier? tier;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      label: '${scan.itemName}, open result',
-      // 48 dp tap target around the 44 dp visual tile.
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap,
-        child: SizedBox(
-          width: 48,
-          height: 48,
-          child: Center(
-            child: Container(
-              width: 44,
-              height: 44,
-              decoration: BoxDecoration(
-                color: const Color(0xFF222B26),
-                borderRadius: BorderRadius.circular(4),
-                border: Border(
-                  bottom: BorderSide(
-                    color: tier == null ? Tokens.ink : Tokens.tierColor(tier!),
-                    width: 4,
+    return PressScale(
+      onTap: onTap,
+      semanticLabel: '${scan.itemName}, open result',
+      excludeSemantics: true,
+      scale: 0.92,
+      // 48 dp tap target around the 46 dp visual tile.
+      child: SizedBox(
+        width: 50,
+        height: 56,
+        child: Center(
+          child: Container(
+            width: 46,
+            height: 46,
+            decoration: BoxDecoration(
+              color: Tokens.surface,
+              borderRadius: BorderRadius.circular(16),
+              boxShadow: Tokens.cardShadow,
+            ),
+            alignment: Alignment.center,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                emoji != null
+                    ? Text(emoji!, style: const TextStyle(fontSize: 22))
+                    : Icon(kindIcon(scan.kind), size: 22, color: Tokens.ink),
+                Positioned(
+                  bottom: 5,
+                  child: Container(
+                    key: ValueKey('recent-tier-$index'),
+                    width: 16,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: tier == null
+                          ? Tokens.faint
+                          : Tokens.tierColor(tier!),
+                      borderRadius: BorderRadius.circular(2),
+                    ),
                   ),
                 ),
-              ),
-              alignment: Alignment.center,
-              child: Icon(kindIcon(scan.kind), size: 24, color: Tokens.paper),
+              ],
             ),
           ),
         ),
@@ -663,65 +867,152 @@ class _CameraOff extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: SafeArea(
-        child: Center(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 28),
+    return PebbleScaffold(
+      title: 'What are you about to throw out?',
+      actions: const [PebbleGearButton()],
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const SizedBox(height: 20),
+          PebbleCard(
+            radius: Tokens.rHero,
+            padding: const EdgeInsets.fromLTRB(22, 28, 22, 22),
             child: Column(
-              mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.photo_camera_outlined,
-                    size: 56, color: Tokens.ink2),
-                const SizedBox(height: 12),
-                Text('Camera is off',
-                    style: Theme.of(context).textTheme.titleLarge),
-                const SizedBox(height: 12),
-                ConstrainedBox(
-                  constraints: BoxConstraints(maxWidth: 300),
-                  child: Text(
-                    'Allow camera access in Settings to scan items, or choose '
-                    'what it is from a list.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontFamily: Tokens.bodyFont,
-                      fontSize: 15,
-                      color: Tokens.ink2,
-                    ),
-                  ),
-                ),
+                const Medallion(emoji: '📷', size: 88),
                 const SizedBox(height: 20),
-                SizedBox(
-                  width: double.infinity,
-                  child: FilledButton(
-                    onPressed: Geolocator.openAppSettings,
-                    child: const Text('Open Settings'),
+                const Text(
+                  'Camera is off',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontFamily: Tokens.fontFamily,
+                    fontWeight: FontWeight.w900,
+                    fontSize: 22,
+                    color: Tokens.ink,
                   ),
                 ),
-                const SizedBox(height: 10),
-                SizedBox(
-                  width: double.infinity,
-                  child: OutlinedButton(
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: Tokens.ink,
-                      minimumSize: const Size(64, 48),
-                      shape: const StadiumBorder(),
-                      side: const BorderSide(color: Tokens.ink, width: 2),
-                      textStyle: const TextStyle(
-                        fontFamily: Tokens.bodyFont,
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    onPressed: () =>
-                        context.push('/result', extra: const ResultArgs()),
-                    child: const Text('Pick from list'),
+                const SizedBox(height: 8),
+                const Text(
+                  'Allow camera access in Settings to scan items, or choose '
+                  'what it is from a list.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontFamily: Tokens.fontFamily,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 15,
+                    height: 1.4,
+                    color: Tokens.muted,
                   ),
+                ),
+                const SizedBox(height: 22),
+                PebbleButton(
+                  label: 'Open Settings',
+                  onPressed: Geolocator.openAppSettings,
                 ),
               ],
             ),
           ),
-        ),
+          const SizedBox(height: 6),
+          _PickFromListLink(
+            onTap: () => context.push('/result', extra: const ResultArgs()),
+          ),
+          SizedBox(height: MediaQuery.paddingOf(context).bottom),
+        ],
+      ),
+    );
+  }
+}
+
+/// "AI scanning is off": nothing is captured or sent, the list is the way in.
+class _AiOff extends ConsumerWidget {
+  const _AiOff();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return PebbleScaffold(
+      title: 'What are you about to throw out?',
+      actions: const [PebbleGearButton()],
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const SizedBox(height: 20),
+          PebbleCard(
+            key: ScanScreen.aiOffKey,
+            radius: Tokens.rHero,
+            padding: const EdgeInsets.fromLTRB(22, 28, 22, 22),
+            child: Column(
+              children: [
+                const Medallion(
+                  emoji: '🔒',
+                  size: 88,
+                  tint: Tokens.giveTint,
+                  shadowColor: Tokens.give,
+                ),
+                const SizedBox(height: 20),
+                const Text(
+                  'AI scanning is off',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontFamily: Tokens.fontFamily,
+                    fontWeight: FontWeight.w900,
+                    fontSize: 22,
+                    color: Tokens.ink,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  'No photos are taken or sent anywhere. Choose what it is '
+                  "from a list and we'll tell you the best thing to do.",
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontFamily: Tokens.fontFamily,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 15,
+                    height: 1.4,
+                    color: Tokens.muted,
+                  ),
+                ),
+                const SizedBox(height: 22),
+                PebbleButton(
+                  label: 'Pick from a list',
+                  onPressed: () {
+                    tapHaptic(ref);
+                    context.push('/result', extra: const ResultArgs());
+                  },
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 6),
+          PressScale(
+            key: ScanScreen.aiOffSettingsKey,
+            onTap: () {
+              tapHaptic(ref);
+              context.push('/settings');
+            },
+            semanticLabel: 'Turn on AI scanning in Settings',
+            excludeSemantics: true,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: _kLinkHeight),
+              child: const Center(
+                child: Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+                  child: Text(
+                    'Turn on AI scanning in Settings',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontFamily: Tokens.fontFamily,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 15,
+                      color: Tokens.giveInk,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          SizedBox(height: MediaQuery.paddingOf(context).bottom),
+        ],
       ),
     );
   }

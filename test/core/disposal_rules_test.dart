@@ -28,6 +28,50 @@ void main() {
     }
   });
 
+  group('emoji and headline', () {
+    test('every rule has a non-empty emoji', () {
+      for (final r in book.all) {
+        expect(r.emoji.trim(), isNotEmpty, reason: r.id);
+        // One emoji fits a rounded tile; a long string means text slipped in.
+        expect(r.emoji.runes.length, lessThanOrEqualTo(4), reason: r.id);
+      }
+    });
+
+    test('every rule has a headline of at most 60 characters', () {
+      for (final r in book.all) {
+        expect(r.headline.trim(), isNotEmpty, reason: r.id);
+        expect(r.headline.length, lessThanOrEqualTo(60), reason: r.id);
+        expect(r.headline, equals(r.headline.trim()), reason: r.id);
+        expect(r.headline, endsWith('.'), reason: r.id);
+      }
+    });
+
+    test('emoji are unique across all categories', () {
+      final seen = <String, String>{};
+      for (final r in book.all) {
+        final other = seen[r.emoji];
+        expect(other, isNull,
+            reason: '${r.id} reuses ${r.emoji} from $other');
+        seen[r.emoji] = r.id;
+      }
+    });
+
+    test('missing or non-string emoji and headline parse as empty', () {
+      const base = '"id":"x","name":"X","kind":"object","hazard":"h",'
+          '"guidance":"g","osmFilter":"","reuseTip":null,"kgPerItem":1,'
+          '"co2ePerItem":1,"source":"https://example.com"';
+      final absent = RuleBook.fromJson('{"method":"m","rules":[{$base}]}')
+          .byId('x')!;
+      expect(absent.emoji, isEmpty);
+      expect(absent.headline, isEmpty);
+      final wrong = RuleBook.fromJson(
+              '{"method":"m","rules":[{$base,"emoji":3,"headline":null}]}')
+          .byId('x')!;
+      expect(wrong.emoji, isEmpty);
+      expect(wrong.headline, isEmpty);
+    });
+  });
+
   test('every hazardous rule has a non-empty osmFilter', () {
     final hazardous = book.all.where((r) => r.kind == ItemKind.hazardous);
     expect(hazardous, isNotEmpty);

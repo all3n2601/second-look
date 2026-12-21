@@ -1,11 +1,9 @@
-// Thin edge wiring: loads the shared rules for the id list, calls Anthropic,
+// Thin edge wiring: loads the shared rules for the id list, calls the model,
 // and delegates everything else to handleIdentify. The model only identifies;
 // disposal rules never come from it.
 import rules from "../_shared/disposal_rules.json" with { type: "json" };
-import { extractJson } from "../_shared/extract_json.ts";
+import { chatJson } from "../_shared/llm.ts";
 import { handleIdentify } from "./handler.ts";
-
-const MODEL = "claude-haiku-5-5";
 
 interface RuleRef {
   id: string;
@@ -32,35 +30,15 @@ function buildPrompt(categoryIds: string[]): string {
   ].join("\n");
 }
 
-async function callModel(imageBase64: string, mime: string, categoryIds: string[]): Promise<unknown> {
-  const apiKey = Deno.env.get("ANTHROPIC_API_KEY");
-  if (!apiKey) throw new Error("ANTHROPIC_API_KEY is not set");
-  const res = await fetch("https://api.anthropic.com/v1/messages", {
-    method: "POST",
-    signal: AbortSignal.timeout(20_000),
-    headers: {
-      "content-type": "application/json",
-      "x-api-key": apiKey,
-      "anthropic-version": "2023-06-01",
-    },
-    body: JSON.stringify({
-      model: MODEL,
-      max_tokens: 300,
-      system: buildPrompt(categoryIds),
-      messages: [{
-        role: "user",
-        content: [
-          { type: "image", source: { type: "base64", media_type: mime, data: imageBase64 } },
-          { type: "text", text: "Identify the item. JSON only." },
-        ],
-      }],
-    }),
+function callModel(imageBase64: string, mime: string, categoryIds: string[]): Promise<unknown> {
+  return chatJson({
+    system: buildPrompt(categoryIds),
+    maxTokens: 300,
+    user: [
+      { type: "image_url", image_url: { url: `data:${mime};base64,${imageBase64}` } },
+      { type: "text", text: "Identify the item. JSON only." },
+    ],
   });
-  if (!res.ok) throw new Error(`anthropic ${res.status}`);
-  const data = await res.json();
-  const text = (data.content ?? []).find((b: { type: string }) => b.type === "text")?.text;
-  if (typeof text !== "string") throw new Error("no text block in model response");
-  return extractJson(text);
 }
 
 Deno.serve((req) => handleIdentify(req, { callModel, knownIds }));

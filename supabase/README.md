@@ -1,6 +1,6 @@
 # Supabase backend
 
-Contains the schema, demo seed and the `identify` and `recipes` edge functions. Nothing here has been deployed yet: no Supabase project and no Anthropic key exist at the time of writing. The commands below are what to run once you have them.
+Contains the schema, demo seed and the `identify` and `recipes` edge functions. Deployed to project `fldyadktabmkosfmmyrq` (migrations 0001 to 0003, seed, both functions with `--no-verify-jwt`). Both functions call an OpenAI-compatible chat-completions endpoint (a hosted 9router) through `functions/_shared/llm.ts`; the commands below are the one-time setup.
 
 Layout:
 
@@ -8,7 +8,7 @@ Layout:
 - `migrations/0002_nearby.sql`: `nearby_listings(p_category, p_lat, p_lng, p_radius_m default 3000)` RPC (open listings of one category within the radius, nearest first, max 50, radius capped at 50 km; `security invoker` so RLS applies; uses PostGIS `ST_DWithin` on the same `geography` expression as `listings_geog_idx`), plus the public `listing-photos` storage bucket (2 MB, jpeg/png/webp) with an anon insert-only policy.
 - `migrations/0003_privacy.sql`: clients can no longer read `listings.device_id`. It revokes all table privileges on `public.listings` from `anon` / `authenticated`, grants back `insert` and a column-level `select` on `id, title, photo_url, category_id, lat, lng, status, is_demo, created_at` (RLS still limits rows to open listings), and tightens `listings_insert` so `photo_url` must be null or match an anchored regex: `^https://[a-z0-9]{20}\.supabase\.co/storage/v1/object/public/listing-photos/[A-Za-z0-9._/-]+$` and contain no `..` (500 characters at most). That confines the host to `*.supabase.co` project hosts and rules out userinfo, ports, query strings, fragments, spaces and percent-encoding. The app's own uploaded URL (`getPublicUrl`) has exactly this shape (`test/data/listing_photo_url_test.dart` runs the pattern from the migration file). `nearby_listings` (security invoker) never touches `device_id`, so it keeps working under the column grants; `claim_listing` is security definer and runs as the table owner, so it still reads and updates `device_id` and `status`. The app inserts with `.select('id')` only (never `select *`), which the column grant allows.
 - `seed.sql`: 25 DEMO listings near Northeastern (`is_demo = true`, `device_id = 'demo-seed'`).
-- `functions/identify/`: `validate.ts` (contract check, including kind/category consistency against the rules), `handler.ts` (testable core), `index.ts` (Anthropic call and `Deno.serve`).
+- `functions/identify/`: `validate.ts` (contract check, including kind/category consistency against the rules), `handler.ts` (testable core), `index.ts` (model call via `_shared/llm.ts` and `Deno.serve`).
 - `functions/recipes/`: `POST { item_name, days_left }` (`days_left` an integer 0 to 365 or null, otherwise 400) -> `{ recipes: [{ title, steps }] }`. `validate.ts` (`validateRecipes`: keeps only fully conforming recipes, 2 to 3 of them, title up to 80 chars and steps up to 240 chars (the prompt asks for 60 and 160, so the server is a little looser), at least 2 steps with more than 6 cut to the first 6, otherwise `[]`), `handler.ts` (testable core: 405 non-POST, 413 over 4 KB, 400 bad body, otherwise always 200 with `{ recipes: [] }` on any model failure), `index.ts` (Anthropic call with `claude-haiku-5-5`; the item name arrives from a model reading a photo, so the prompt treats it as untrusted data and it is sent only as a JSON string value).
 - `functions/_shared/extract_json.ts`: model reply parsing (first JSON object, tolerates fences and prose), used by both functions.
 - `functions/_shared/disposal_rules.json`: copy of `assets/disposal_rules.json`. Refresh with `tool/sync_rules.sh` whenever the rules change, before deploying.
@@ -34,11 +34,11 @@ supabase db push                       # applies migrations 0001, 0002 and 0003
    **Optional, recommended: pin the photo URL pattern to your project** before `supabase db push`. The shipped regex still permits another Supabase project's host. In `supabase/migrations/0003_privacy.sql` replace `[a-z0-9]{20}` with your exact project ref, for example `abcdefghij0123456789` (one-line edit; the project ref is the part of `https://<ref>.supabase.co` before the dot). A project on a custom domain needs its host written into the pattern instead.
 
 3. Seed the demo listings: open the dashboard SQL editor and run `supabase/seed.sql` (or `psql "<DB connection string>" -f supabase/seed.sql`).
-4. Set the Anthropic key (type it yourself; do not commit it) and deploy:
+4. Set the model-router secrets (type them yourself; do not commit them) and deploy:
 
 ```sh
 tool/sync_rules.sh
-supabase secrets set ANTHROPIC_API_KEY=<your key>
+supabase secrets set ROUTER_BASE_URL=<https://your-router/v1> ROUTER_API_KEY=<your key> ROUTER_MODEL=cc/claude-haiku-4-5-20251001
 supabase functions deploy identify
 supabase functions deploy recipes
 ```
@@ -52,7 +52,7 @@ The functions are invoked with the project's anon key as a bearer token. Put `SU
 
 This repo deliberately does not commit `supabase/config.toml` and does not weaken JWT verification itself; the choice is yours.
 
-**Before the repo or the app is public: set a monthly spend limit on the Anthropic API key** in the Anthropic console (Settings, Limits). `identify` and `recipes` have no per-user rate limit, so anyone holding the public client key can spend your Anthropic credit; the spend limit is the only cap.
+**Before the repo or the app is public: set a spend or rate limit on the key the router uses for these models** (in the router dashboard or the upstream provider console). `identify` and `recipes` have no per-user rate limit, so anyone holding the public client key can spend your Anthropic credit; the spend limit is the only cap.
 
 ## Verify live
 

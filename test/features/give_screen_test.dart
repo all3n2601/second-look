@@ -14,6 +14,7 @@ import 'package:second_look/data/diversion_repo.dart';
 import 'package:second_look/data/dropoff_repo.dart';
 import 'package:second_look/data/listing_repo.dart';
 import 'package:second_look/data/photo_picker.dart';
+import 'package:second_look/data/settings_repo.dart';
 import 'package:second_look/data/scan_cache.dart';
 import 'package:second_look/features/scan/camera_gateway.dart';
 import 'package:second_look/features/scan/scan_screen.dart';
@@ -24,6 +25,7 @@ import 'package:second_look/features/toss/toss_screen.dart'
     show urlLauncherProvider;
 import 'package:second_look/providers.dart';
 import 'package:second_look/theme/app_theme.dart';
+import 'package:second_look/widgets/widgets.dart';
 
 import '../support/fakes.dart';
 import '../support/load_fonts.dart';
@@ -93,6 +95,7 @@ class _Harness {
     Uint8List? photo,
     bool pickerThrows = false,
     this.logger,
+    this.settings = const AppSettings(),
     InMemoryDiversionRepo? diversions,
     this._listingRepo,
   }) : store = FakeListingStore(listings: listings),
@@ -101,6 +104,7 @@ class _Harness {
        diversions = diversions ?? InMemoryDiversionRepo();
 
   final InMemoryDiversionRepo diversions;
+  final AppSettings settings;
 
   /// Replaces the default logger (which writes to [diversions]).
   final DiversionLogger? logger;
@@ -113,8 +117,9 @@ class _Harness {
   final List<Uri> launched = [];
 
   List<Override> get overrides => [
+    initialSettingsProvider.overrideWithValue(settings),
     ruleBookProvider.overrideWith((ref) => loadRuleBook()),
-    // Mark done / a saved listing lands on the Scan tab (routed tests).
+    // I gave it away / a saved listing lands on the Scan tab (routed tests).
     cameraGatewayProvider.overrideWithValue(FakeCameraGateway()),
     scanCacheProvider.overrideWithValue(InMemoryScanCache()),
     listingStoreProvider.overrideWithValue(store),
@@ -262,12 +267,17 @@ void main() {
       );
       await _show(tester, h.giveApp(_cableScan));
 
-      await tester.tap(find.widgetWithText(FilledButton, 'Claim').first);
+      await tester.tap(find.widgetWithText(PebbleButton, 'Claim').first);
       await tester.pumpAndSettle();
 
       expect(h.store.claimCalls.single.id, 'b');
       expect(h.store.claimCalls.single.deviceId, 'dev-1');
+      // A clear confirmation names the item, with a Done button.
       expect(find.text('Claimed'), findsOneWidget);
+      expect(
+        find.text('“Cable B” is yours and is off the board now.'),
+        findsOneWidget,
+      );
       expect(find.text('Cable B'), findsNothing);
       expect(find.text('Cable A'), findsOneWidget);
       expect(find.text('1 similar item listed nearby'), findsOneWidget);
@@ -299,7 +309,7 @@ void main() {
       h.store.claimOverride = ClaimResult.unavailable;
       await _show(tester, h.giveApp(_cableScan));
 
-      await tester.tap(find.widgetWithText(FilledButton, 'Claim').first);
+      await tester.tap(find.widgetWithText(PebbleButton, 'Claim').first);
       await tester.pumpAndSettle();
 
       expect(find.text('Someone else got there first'), findsOneWidget);
@@ -333,7 +343,7 @@ void main() {
       // The button shows a spinner and cannot be tapped again.
       expect(find.text('Claim'), findsNothing);
       expect(
-        tester.widget<FilledButton>(find.byType(FilledButton).first).onPressed,
+        tester.widget<PebbleButton>(find.byType(PebbleButton).first).onPressed,
         isNull,
       );
       expect(h.store.claimCalls, hasLength(1));
@@ -361,8 +371,58 @@ void main() {
 
       expect(tester.takeException(), isNull);
       expect(find.text('Claim'), findsOneWidget);
-      final size = tester.getSize(find.widgetWithText(FilledButton, 'Claim'));
+      final size = tester.getSize(find.widgetWithText(PebbleButton, 'Claim'));
       expect(size.height, greaterThanOrEqualTo(48));
+    });
+
+    testWidgets('distances follow the units setting', (tester) async {
+      final h = _Harness(
+        listings: [_l('a', 'Cable A', dLat: 0.002)],
+        settings: const AppSettings(units: DistanceUnit.metric),
+      );
+      await _show(tester, h.giveApp(_cableScan));
+
+      // About 222 m.
+      expect(find.text('220 m'), findsOneWidget);
+      expect(find.textContaining(' mi'), findsNothing);
+    });
+
+    testWidgets('turning demo listings off hides seeded rows', (tester) async {
+      final h = _Harness(
+        listings: [
+          _l('a', 'Seeded cable', dLat: 0.001, demo: true),
+          _l('b', 'Real cable', dLat: 0.002),
+        ],
+        settings: const AppSettings(showDemoListings: false),
+      );
+      await _show(tester, h.giveApp(_cableScan));
+
+      expect(find.text('Seeded cable'), findsNothing);
+      expect(find.text('Real cable'), findsOneWidget);
+      expect(find.text('demo'), findsNothing);
+    });
+
+    testWidgets('the empty state invites the first listing', (tester) async {
+      final h = _Harness();
+      await _show(tester, h.giveApp(_cableScan));
+
+      expect(find.text('Nothing listed yet'), findsOneWidget);
+      expect(
+        find.text('List yours and a neighbor can claim it.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('large text at 320 wide does not overflow', (tester) async {
+      final h = _Harness(
+        listings: [_l('a', 'Cable with a fairly long name', demo: true)],
+        location: _fallback,
+      );
+      tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await _show(tester, h.giveApp(_cableScan), width: 320, height: 568);
+
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('List yours opens the form; listing goes to the Scan tab', (
@@ -439,46 +499,50 @@ void main() {
       expect(find.textContaining('Pantries usually take'), findsOneWidget);
     });
 
-    testWidgets('Mark done runs onDone and leaves', (tester) async {
+    testWidgets('I gave it away runs onDone and says so', (tester) async {
       var done = 0;
       final h = _Harness(pantries: [_pantry()]);
       await _show(tester, h.giveApp(bananaScan, onDone: () async => done++));
 
-      await tester.tap(find.text('Mark done'));
+      await tester.tap(find.text('I gave it away'));
       await tester.pumpAndSettle();
 
       expect(done, 1);
-      expect(find.text('Marked done'), findsOneWidget);
+      expect(find.text('You gave it away. Thank you!'), findsOneWidget);
     });
   });
 
-  group('Give (food) mark done navigation', () {
-    testWidgets('Mark done goes to the Scan tab root, not back to Result', (
-      tester,
-    ) async {
-      final h = _Harness(pantries: [_pantry()]);
-      final router = buildRouter(initialLocation: '/scan');
-      addTearDown(router.dispose);
-      await _show(
-        tester,
-        ProviderScope(
-          overrides: h.overrides,
-          child: MaterialApp.router(theme: buildTheme(), routerConfig: router),
-        ),
-      );
-      router.push('/result');
-      await tester.pumpAndSettle();
-      router.push('/give', extra: bananaScan);
-      await tester.pumpAndSettle();
+  group('Give (food) completion navigation', () {
+    testWidgets(
+      'I gave it away goes to the Scan tab root, not back to Result',
+      (tester) async {
+        final h = _Harness(pantries: [_pantry()]);
+        final router = buildRouter(initialLocation: '/scan');
+        addTearDown(router.dispose);
+        await _show(
+          tester,
+          ProviderScope(
+            overrides: h.overrides,
+            child: MaterialApp.router(
+              theme: buildTheme(),
+              routerConfig: router,
+            ),
+          ),
+        );
+        router.push('/result');
+        await tester.pumpAndSettle();
+        router.push('/give', extra: bananaScan);
+        await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Mark done'));
-      await tester.pumpAndSettle();
+        await tester.tap(find.text('I gave it away'));
+        await tester.pumpAndSettle();
 
-      expect(find.byType(GiveScreen), findsNothing);
-      expect(find.byKey(ScanScreen.shutterKey), findsOneWidget);
-      expect(router.canPop(), isFalse);
-      expect(h.diversions.logged.single.tier, Tier.give);
-    });
+        expect(find.byType(GiveScreen), findsNothing);
+        expect(find.byKey(ScanScreen.shutterKey), findsOneWidget);
+        expect(router.canPop(), isFalse);
+        expect(h.diversions.logged.single.tier, Tier.give);
+      },
+    );
   });
 
   group('List an item', () {
@@ -496,6 +560,25 @@ void main() {
       expect(find.text('Add a photo (optional)'), findsOneWidget);
       expect(find.text('Your current location'), findsOneWidget);
       expect(find.textContaining('near Northeastern'), findsNothing);
+    });
+
+    testWidgets('says why a blank title cannot be listed, and that location '
+        'is approximate', (tester) async {
+      final h = _Harness();
+      await _show(tester, h.formApp(_cableScan));
+
+      expect(
+        find.text('Add a short title so neighbors know what it is.'),
+        findsNothing,
+      );
+      expect(find.textContaining('approximate area'), findsOneWidget);
+
+      await tester.enterText(find.byType(TextField), '  ');
+      await tester.pump();
+      expect(
+        find.text('Add a short title so neighbors know what it is.'),
+        findsOneWidget,
+      );
     });
 
     testWidgets('a 130-character item name is cut to 120 in the field', (
@@ -535,8 +618,8 @@ void main() {
 
       expect(
         tester
-            .widget<FilledButton>(
-              find.widgetWithText(FilledButton, 'List item'),
+            .widget<PebbleButton>(
+              find.widgetWithText(PebbleButton, 'List item'),
             )
             .onPressed,
         isNull,
@@ -635,7 +718,7 @@ void main() {
 
         await tester.tap(find.text('List item'));
         await tester.pump();
-        await tester.tap(find.byType(FilledButton), warnIfMissed: false);
+        await tester.tap(find.byType(PebbleButton), warnIfMissed: false);
         await tester.pump();
         gate.complete();
         await tester.pumpAndSettle();
@@ -666,7 +749,7 @@ void main() {
       testWidgets('claiming a listing logs nothing', (tester) async {
         final h = _Harness(listings: [_l('b', 'Cable B')]);
         await _show(tester, h.giveApp(_cableScan));
-        await tester.tap(find.widgetWithText(FilledButton, 'Claim').first);
+        await tester.tap(find.widgetWithText(PebbleButton, 'Claim').first);
         await tester.pumpAndSettle();
 
         expect(find.text('Claimed'), findsOneWidget);
@@ -703,7 +786,14 @@ void main() {
           '1',
         );
         expect(find.byKey(const ValueKey('tier-give')), findsOneWidget);
-        expect(find.byKey(const ValueKey('tier-toss')), findsNothing);
+        // Only Give was counted: the Toss tile reads zero.
+        expect(
+          find.descendant(
+            of: find.byKey(const ValueKey('tier-toss')),
+            matching: find.text('0'),
+          ),
+          findsOneWidget,
+        );
       });
     });
 
@@ -713,8 +803,8 @@ void main() {
 
       await tester.enterText(find.byType(TextField), '   ');
       await tester.pump();
-      final button = tester.widget<FilledButton>(
-        find.widgetWithText(FilledButton, 'List item'),
+      final button = tester.widget<PebbleButton>(
+        find.widgetWithText(PebbleButton, 'List item'),
       );
       expect(button.onPressed, isNull);
     });
@@ -774,8 +864,8 @@ void main() {
       expect(find.text('Add a photo (optional)'), findsOneWidget);
       expect(
         tester
-            .widget<FilledButton>(
-              find.widgetWithText(FilledButton, 'List item'),
+            .widget<PebbleButton>(
+              find.widgetWithText(PebbleButton, 'List item'),
             )
             .onPressed,
         isNotNull,
@@ -797,8 +887,8 @@ void main() {
       // Can retry.
       expect(
         tester
-            .widget<FilledButton>(
-              find.widgetWithText(FilledButton, 'List item'),
+            .widget<PebbleButton>(
+              find.widgetWithText(PebbleButton, 'List item'),
             )
             .onPressed,
         isNotNull,

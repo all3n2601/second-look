@@ -1,6 +1,8 @@
 import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'data/settings_repo.dart';
+
 /// The app is portrait-only (camera preview and layouts assume it). The
 /// platform manifests say the same; this covers the runtime side.
 Future<void> lockPortrait() =>
@@ -31,5 +33,15 @@ Future<bool> initSupabaseSafely(
     return true;
   } catch (_) {
     return false;
+  }
+}
+
+/// Reads persisted settings so the first frame already uses them. Never
+/// throws: any failure yields the defaults.
+Future<AppSettings> loadInitialSettings({SettingsRepo? repo}) async {
+  try {
+    return await (repo ?? SettingsRepo()).load();
+  } catch (_) {
+    return const AppSettings();
   }
 }

@@ -148,23 +148,56 @@ void main() {
     );
   });
 
-  testWidgets('rows are at least 48 dp tall with a color bar per kind', (
+  testWidgets('rows are at least 48 dp tall and carry the rule emoji on a '
+      'kind-tinted tile', (tester) async {
+    await tester.pumpWidget(_host(real, (_) {}));
+    final book = loadRuleBook();
+    const expected = {
+      'battery_lithium': Tokens.tossTint,
+      'food_scraps': Tokens.useTint,
+      'textile': Tokens.giveTint,
+    };
+    for (final MapEntry(key: id, value: tint) in expected.entries) {
+      expect(tester.getSize(_row(id)).height, greaterThanOrEqualTo(48));
+      final emoji = book.byId(id)!.emoji;
+      expect(emoji, isNotEmpty);
+      final tile = find.ancestor(
+        of: find.descendant(of: _row(id), matching: find.text(emoji)),
+        matching: find.byType(Container),
+      );
+      final colours = tester
+          .widgetList<Container>(tile)
+          .map((c) => (c.decoration as BoxDecoration?)?.color)
+          .whereType<Color>();
+      expect(colours, contains(tint), reason: id);
+    }
+  });
+
+  testWidgets('a rule without an emoji falls back to its kind emoji', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _host([_rule('x', 'Mystery thing', ItemKind.hazardous)], (_) {}),
+    );
+    expect(
+      find.descendant(of: _row('x'), matching: find.text('⚠️')),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('the clear button empties the search and restores the list', (
     tester,
   ) async {
     await tester.pumpWidget(_host(real, (_) {}));
-    for (final id in ['battery_lithium', 'food_scraps', 'textile']) {
-      expect(tester.getSize(_row(id)).height, greaterThanOrEqualTo(48));
-    }
-    Color bar(String id) {
-      final box = tester.widget<Container>(
-        find.descendant(of: _row(id), matching: find.byType(Container)).first,
-      );
-      return ((box.decoration as BoxDecoration).border as Border).left.color;
-    }
-
-    expect(bar('battery_lithium'), Tokens.toss);
-    expect(bar('food_scraps'), Tokens.use);
-    expect(bar('textile'), Tokens.give);
+    final field = find.byKey(const ValueKey('picker-search'));
+    expect(find.byTooltip('Clear search'), findsNothing);
+    await tester.enterText(field, 'sharps');
+    await tester.pump();
+    expect(_row('textile'), findsNothing);
+    await tester.tap(find.byTooltip('Clear search'));
+    await tester.pump();
+    expect(_row('textile'), findsOneWidget);
+    expect(find.byTooltip('Clear search'), findsNothing);
   });
 
   testWidgets('tapping a row calls onPick with that rule', (tester) async {

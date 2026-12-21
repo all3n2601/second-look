@@ -126,6 +126,7 @@ class DropOffRepo {
     required this.rules,
     required this.loadAsset,
     this.now = DateTime.now,
+    this.radiusMeters = kSearchRadiusMeters,
   });
 
   final http.Client client;
@@ -135,6 +136,9 @@ class DropOffRepo {
   /// Clock used to expire dated seed entries (`validUntil`). Injectable for
   /// tests.
   final DateTime Function() now;
+
+  /// Overpass search radius (Settings > "Search distance").
+  final int radiusMeters;
 
   /// Nearest drop-offs for [key] (a rule id or [kPantryKey]). Tries Overpass
   /// first, then the bundled seed. Returns `[]` only when both are empty.
@@ -161,9 +165,7 @@ class DropOffRepo {
           .post(
             Uri.parse(kOverpassUrl),
             headers: const {'User-Agent': _userAgent},
-            body: {
-              'data': buildOverpassQuery(filter, lat, lng, kSearchRadiusMeters),
-            },
+            body: {'data': buildOverpassQuery(filter, lat, lng, radiusMeters)},
           )
           .timeout(kOverpassTimeout);
       if (response.statusCode != 200) return const [];

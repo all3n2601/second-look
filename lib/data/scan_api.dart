@@ -70,7 +70,9 @@ class ScanApi {
     required this._cache,
     this._timeout = const Duration(seconds: 8),
     Future<Uint8List> Function(Uint8List bytes)? downscaler,
-  }) : _downscaler = downscaler ?? downscaleOffUiIsolate,
+    bool Function()? identifyEnabled,
+  }) : _identifyEnabled = identifyEnabled ?? _always,
+       _downscaler = downscaler ?? downscaleOffUiIsolate,
        recipesEndpoint = recipesEndpoint ?? deriveRecipesEndpoint(_endpoint);
 
   final http.Client _client;
@@ -85,9 +87,17 @@ class ScanApi {
   final Duration _timeout;
   final Future<Uint8List> Function(Uint8List bytes) _downscaler;
 
+  /// Settings > "Identify with AI". Evaluated per call. While false nothing is
+  /// ever sent: [identify] returns [ScanFailure.unrecognized] (the manual
+  /// picker) and [recipes] returns `[]`, without touching the network.
+  final bool Function() _identifyEnabled;
+
+  static bool _always() => true;
+
   static const _unrecognized = ScanOutcome.failed(ScanFailure.unrecognized);
 
   Future<ScanOutcome> identify(Uint8List jpegBytes) async {
+    if (!_identifyEnabled()) return _unrecognized;
     final Uint8List small;
     try {
       small = await _downscaler(jpegBytes);
@@ -185,6 +195,7 @@ class ScanApi {
   /// Up to [kMaxRecipes] short recipes for [itemName]. Never throws: any
   /// failure (offline, timeout, bad status, malformed body) gives `[]`.
   Future<List<Recipe>> recipes(String itemName, int? daysLeft) {
+    if (!_identifyEnabled()) return Future.value(const []);
     final name = String.fromCharCodes(
       itemName.trim().runes.take(kMaxRecipeItemName),
     );

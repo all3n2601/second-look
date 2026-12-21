@@ -36,12 +36,12 @@ On screen: the Scan screen with the camera live. No clicks yet.
 > MassDEP and the City of Boston: tape the terminals, keep it out of trash and
 > recycling. Below that, the nearest valid drop-offs on a map, from OpenStreetMap,
 > with a built-in Boston list as backup. One tap hands off to Maps for directions.
-> After I drop it off I tap Mark done, which takes me back to the camera."
+> After I drop it off I tap I dropped it off, which takes me back to the camera."
 
-Taps: shutter, Result (stamp reads Toss), open the Toss block, scroll to the map
-and drop-off list, hover a finger over Directions without launching Maps, tap
-Mark done (the app returns to the Scan screen; it does not go back to Result, so the
-same item cannot be logged twice).
+Taps: shutter, Result (the answer card is amber and says "Don't put it in the bin"), tap
+through to Toss, scroll to the map and drop-off list, hover a finger over Directions
+without launching Maps, tap I dropped it off (the app returns to the Scan screen; it
+does not go back to Result, so the same item cannot be logged twice).
 
 ### 0:55-1:30 Food, Use and Give
 
@@ -50,9 +50,10 @@ same item cannot be logged twice).
 > I have. Give finds the nearest food pantry. Waste hierarchy: eat it, then share
 > it, and only then throw it out. I'll mark it used."
 
-Taps: shutter, Result shows Use, Give, Toss rows. Open Give briefly (nearest
-pantry), Back, open Use (recipes), tap Mark done on Use (the app then returns to the
-Scan screen). Mark done only once for the banana, on Use, so it is not counted twice.
+Taps: shutter, Result shows the green Use it answer card with Give it and Toss it right
+as quieter cards below. Open Give briefly (nearest pantry), Back, open Use (recipes),
+tap I used it (the app then returns to the Scan screen). Tap I used it only once for the
+banana, so it is not counted twice.
 
 ### 1:30-1:55 A reusable object, list it
 
@@ -68,15 +69,17 @@ counted in Impact and the lister is not notified; do not demonstrate it.
 
 ### 1:55-2:20 Impact and the eval numbers
 
-> "Impact. Three items, one in each tier, with kilograms kept out of the trash and a
+> "My impact. Three items, one in each tier, with kilograms kept out of the trash and a
 > CO2e figure that is labelled an estimate, because it is. The number I care about
 > is the share of scanned hazardous items that actually went to a drop-off: one of
-> one here, counted over distinct scans and self-reported with Mark done. On a labeled set of
+> one here, counted over distinct scans and self-reported with the "I dropped it off" button. On a labeled set of
 > [PENDING: photo count from docs/eval-results.md] real photos, the scan picked the
 > right category [PENDING: top-1 accuracy], and [PENDING: fallback rate] of
 > scans fell back to the manual picker instead of guessing."
 
-On screen: the Impact tab (total, tier bar, kg, CO2e, the hazardous line, stamps).
+On screen: the My impact tab (the headline "You kept 3 things out of the trash", the
+three-colour ring, the three tier tiles, the kg and CO2e card, and the hazardous line
+with its thin progress bar).
 Optionally cut to `docs/eval-results.md` rendered for two seconds.
 
 ### 2:20-2:30 What is next
@@ -107,7 +110,7 @@ Do this the day before and again right before recording.
       (release mode avoids the debug banner and jank).
 - [ ] **Fresh install so Impact starts empty.** Delete the app from the phone, then
       install again. Do not pre-scan the items on this install: scans of hazardous
-      items count toward the "scanned" figure even if you do not tap Mark done.
+      items count toward the "scanned" figure even if you do not tap the completion button.
       Rehearse on a different install or before the final reinstall.
 - [ ] Location permission: grant "While using" once, before recording, so no system
       dialog appears on camera. Confirm the location is reasonable (Boston/Northeastern);
@@ -133,7 +136,7 @@ rehearsal on a throwaway install, not part of the recording unless you want it.
 2. Scan the battery. Expected: the result screen says you are offline and shows the
    category picker; no crash. Pick the lithium battery category: Toss opens with
    the rule and the bundled seed drop-offs. The map tiles will be blank (tiles need the
-   network) but the list and Directions stay. Mark done still logs (local-first).
+   network) but the list and Directions stay. I dropped it off still logs (local-first).
 3. Turn airplane mode off and rescan: the normal path works.
 4. Note: the app also keeps scan results locally by image hash, but a live camera frame
    is never byte-identical, so a repeat scan generally needs the network. Do not promise
@@ -153,6 +156,6 @@ rehearsal on a throwaway install, not part of the recording unless you want it.
 | Camera black or frozen | Leave and re-enter the Scan tab (the camera restarts). Fully close and reopen the app if needed. |
 
 Record in sections if that is easier: each segment is independent as long as you keep
-the same install, so the Impact numbers add up. Re-recording a segment after Mark done
-adds to Impact; reinstall and redo from the start if you need the exact expected
+the same install, so the Impact numbers add up. Re-recording a segment after tapping a completion button
+(I dropped it off, I used it, I gave it away) adds to Impact; reinstall and redo from the start if you need the exact expected
 totals above.

@@ -8,16 +8,18 @@ import 'package:second_look/providers.dart';
 import 'support/fakes.dart';
 
 void main() {
-  testWidgets('app shows Scan and Impact tabs', (tester) async {
-    await tester.pumpWidget(ProviderScope(
-      overrides: [
-        cameraGatewayProvider.overrideWithValue(FakeCameraGateway()),
-        scanCacheProvider.overrideWithValue(InMemoryScanCache()),
-      ],
-      child: const SecondLookApp(),
-    ));
+  testWidgets('app shows Scan and My impact tabs', (tester) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          cameraGatewayProvider.overrideWithValue(FakeCameraGateway()),
+          scanCacheProvider.overrideWithValue(InMemoryScanCache()),
+        ],
+        child: const SecondLookApp(),
+      ),
+    );
     await tester.pumpAndSettle();
     expect(find.text('Scan'), findsWidgets);
-    expect(find.text('Impact'), findsOneWidget);
+    expect(find.text('My impact'), findsOneWidget);
   });
 }

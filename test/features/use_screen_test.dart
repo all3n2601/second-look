@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:ui' show Tristate;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -15,6 +16,7 @@ import 'package:second_look/features/use/use_screen.dart';
 import 'package:second_look/data/diversion_repo.dart';
 import 'package:second_look/providers.dart';
 import 'package:second_look/theme/app_theme.dart';
+import 'package:second_look/widgets/widgets.dart';
 
 import '../support/fakes.dart';
 import '../support/load_fonts.dart';
@@ -66,6 +68,7 @@ Future<void> _pump(
   double height = 844,
   bool settle = true,
   bool reduceMotion = false,
+  double textScale = 1,
 }) async {
   tester.view.physicalSize = Size(width * 3, height * 3);
   tester.view.devicePixelRatio = 3;
@@ -76,7 +79,10 @@ Future<void> _pump(
       child: MaterialApp(
         theme: buildTheme(),
         builder: (context, child) => MediaQuery(
-          data: MediaQuery.of(context).copyWith(disableAnimations: reduceMotion),
+          data: MediaQuery.of(context).copyWith(
+            disableAnimations: reduceMotion,
+            textScaler: TextScaler.linear(textScale),
+          ),
           child: child!,
         ),
         home: UseScreen(scan: scan, onDone: onDone),
@@ -171,7 +177,7 @@ void main() {
       expect(find.textContaining(_plainTip), findsOneWidget);
       expect(find.textContaining(RegExp('error|fail|wrong', caseSensitive: false)),
           findsNothing);
-      expect(find.text('Mark done'), findsOneWidget);
+      expect(find.text('I used it'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
@@ -203,24 +209,43 @@ void main() {
       expect(find.textContaining(_plainTip), findsOneWidget);
     });
 
-    testWidgets('loading state shows a spinner row, then the recipes', (
+    testWidgets('loading state shows skeleton cards, then the recipes', (
       tester,
     ) async {
       final gate = Completer<void>();
       final api = FakeRecipesApi(result: _recipes, gate: gate);
       await _pump(tester, _food(), api: api, settle: false);
-      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(find.byKey(const ValueKey('recipe-skeletons')), findsOneWidget);
+      expect(find.byType(CircularProgressIndicator), findsNothing);
       expect(find.text('Finding recipes'), findsOneWidget);
       expect(find.text('Banana bread'), findsNothing);
       expect(find.textContaining(_plainTip), findsNothing);
       // Days left do not wait for recipes.
       expect(find.text('2 days left'), findsOneWidget);
-      expect(find.text('Mark done'), findsOneWidget);
+      expect(find.text('I used it'), findsOneWidget);
 
       gate.complete();
       await tester.pumpAndSettle();
-      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(find.byKey(const ValueKey('recipe-skeletons')), findsNothing);
       expect(find.text('Banana bread'), findsOneWidget);
+    });
+
+    testWidgets('skeletons hold still under reduced motion', (tester) async {
+      final gate = Completer<void>();
+      final api = FakeRecipesApi(result: _recipes, gate: gate);
+      await _pump(tester, _food(), api: api, settle: false, reduceMotion: true);
+      expect(find.byKey(const ValueKey('recipe-skeletons')), findsOneWidget);
+      expect(tester.hasRunningAnimations, isFalse);
+      gate.complete();
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('answer card shows the rule emoji medallion', (tester) async {
+      await _pump(tester, _food());
+      final emoji = loadRuleBook().byId('food_scraps')!.emoji;
+      expect(emoji, isNotEmpty);
+      expect(find.text(emoji), findsOneWidget);
+      expect(find.byType(Medallion), findsOneWidget);
     });
 
     testWidgets('a rebuild does not call the recipes api again', (tester) async {
@@ -246,7 +271,7 @@ void main() {
     testWidgets('no reuseTip shows the fallback', (tester) async {
       await _pump(tester, _object('cooking_oil', name: 'Cooking oil'));
       expect(find.text(_noReuse), findsOneWidget);
-      expect(find.text('Mark done'), findsOneWidget);
+      expect(find.text('I used it'), findsOneWidget);
     });
 
     testWidgets('unknown rule id shows the fallback', (tester) async {
@@ -275,23 +300,23 @@ void main() {
     });
   });
 
-  group('mark done', () {
+  group('I used it', () {
     testWidgets('calls onDone once and toasts', (tester) async {
       var done = 0;
       await _pump(tester, _food(), onDone: () async => done++);
-      await tester.tap(find.text('Mark done'));
+      await tester.tap(find.text('I used it'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
       expect(done, 1);
-      expect(find.text('Marked done'), findsOneWidget);
+      expect(find.text('Logged: I used it'), findsOneWidget);
     });
 
     testWidgets('without onDone it still toasts and does not crash', (tester) async {
       await _pump(tester, _food());
-      await tester.tap(find.text('Mark done'));
+      await tester.tap(find.text('I used it'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
-      expect(find.text('Marked done'), findsOneWidget);
+      expect(find.text('Logged: I used it'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
@@ -303,12 +328,12 @@ void main() {
         calls++;
         throw StateError('db down');
       });
-      await tester.tap(find.text('Mark done'));
+      await tester.tap(find.text('I used it'));
       await tester.pumpAndSettle();
       expect(find.text("Couldn't save that. Try again."), findsOneWidget);
-      expect(find.text('Marked done'), findsNothing);
+      expect(find.text('Logged: I used it'), findsNothing);
       expect(find.byType(UseScreen), findsOneWidget);
-      await tester.tap(find.text('Mark done'));
+      await tester.tap(find.text('I used it'));
       await tester.pumpAndSettle();
       expect(calls, 2);
     });
@@ -320,13 +345,46 @@ void main() {
         calls++;
         return gate.future;
       });
-      await tester.tap(find.text('Mark done'));
+      await tester.tap(find.text('I used it'));
       await tester.pump();
-      await tester.tap(find.text('Mark done'), warnIfMissed: false);
+      await tester.tap(find.text('I used it'), warnIfMissed: false);
       await tester.pump();
       expect(calls, 1);
       gate.complete();
       await tester.pumpAndSettle();
+    });
+
+    testWidgets('success fires a success haptic, failure does not', (
+      tester,
+    ) async {
+      final haptics = <String>[];
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+            if (call.method == 'HapticFeedback.vibrate') {
+              haptics.add(call.arguments as String);
+            }
+            return null;
+          });
+      addTearDown(
+        () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(SystemChannels.platform, null),
+      );
+      var fail = true;
+      await _pump(tester, _food(), onDone: () async {
+        if (fail) throw StateError('db down');
+      });
+      await tester.tap(find.text('I used it'));
+      await tester.pumpAndSettle();
+      expect(haptics, ['HapticFeedbackType.selectionClick']);
+
+      haptics.clear();
+      fail = false;
+      await tester.tap(find.text('I used it'));
+      await tester.pumpAndSettle();
+      expect(haptics, [
+        'HapticFeedbackType.selectionClick',
+        'HapticFeedbackType.mediumImpact',
+      ]);
     });
 
     testWidgets('success pops back to the previous page', (tester) async {
@@ -355,7 +413,7 @@ void main() {
       );
       await tester.tap(find.text('Open'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Mark done'));
+      await tester.tap(find.text('I used it'));
       await tester.pumpAndSettle();
       expect(find.byType(UseScreen), findsNothing);
       expect(find.text('Open'), findsOneWidget);
@@ -391,9 +449,9 @@ void main() {
       );
       await tester.tap(find.text('Open'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Mark done'));
+      await tester.tap(find.text('I used it'));
       await tester.pump();
-      await tester.tap(find.byTooltip('Back'));
+      await tester.tap(find.byType(PebbleBackButton));
       await tester.pumpAndSettle();
       expect(find.text('Open'), findsOneWidget);
       gate.complete();
@@ -428,6 +486,19 @@ void main() {
         _object('small_appliance', name: 'Long $long'),
         width: 320,
         height: 640,
+      );
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('large text on a small screen does not overflow', (tester) async {
+      await _pump(tester, _food(days: 3), width: 320, height: 568, textScale: 1.3);
+      expect(tester.takeException(), isNull);
+      await _pump(
+        tester,
+        _object('small_appliance'),
+        width: 320,
+        height: 568,
+        textScale: 1.3,
       );
       expect(tester.takeException(), isNull);
     });
@@ -489,7 +560,7 @@ void main() {
       router.push('/use', extra: _food());
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Mark done'));
+      await tester.tap(find.text('I used it'));
       await tester.pumpAndSettle();
 
       expect(find.byType(UseScreen), findsNothing);

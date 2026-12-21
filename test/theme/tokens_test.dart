@@ -21,90 +21,94 @@ double contrast(Color a, Color b) {
 }
 
 void main() {
-  test('tierColor maps use/give/toss to the token colors', () {
+  test('Pebble palette values match the spec', () {
+    expect(Tokens.bg, const Color(0xFFEEF3FF));
+    expect(Tokens.surface, const Color(0xFFFFFFFF));
+    expect(Tokens.ink, const Color(0xFF12203F));
+    expect(Tokens.muted, const Color(0xFF5B6B8C));
+    expect(Tokens.use, const Color(0xFF16A36B));
+    expect(Tokens.give, const Color(0xFF3B6BFF));
+    expect(Tokens.toss, const Color(0xFFF59E0B));
+    expect(Tokens.error, const Color(0xFFD13B2E));
+  });
+
+  test('tier helpers map use/give/toss to the Pebble colours', () {
     expect(Tokens.tierColor(Tier.use), Tokens.use);
     expect(Tokens.tierColor(Tier.give), Tokens.give);
     expect(Tokens.tierColor(Tier.toss), Tokens.toss);
-    expect(Tokens.use, const Color(0xFF2F7A52));
-    expect(Tokens.give, const Color(0xFF2F5FD0));
-    expect(Tokens.toss, const Color(0xFFF2A900));
-    expect(Tokens.paper, const Color(0xFFE8EBE4));
-    expect(Tokens.ink, const Color(0xFF1F2A27));
+    expect(Tokens.tierTint(Tier.use), Tokens.useTint);
+    expect(Tokens.tierInk(Tier.toss), Tokens.tossInk);
   });
 
-  test('onTier text meets 4.5:1 contrast on every tier color', () {
+  test('amber fill takes dark ink, never white', () {
+    expect(Tokens.onTier(Tier.toss), isNot(Colors.white));
+    expect(
+      contrast(Tokens.onTier(Tier.toss), Tokens.toss),
+      greaterThanOrEqualTo(4.5),
+    );
+  });
+
+  test('onTier text is legible on every tier fill (large bold text, 3:1)', () {
     for (final t in Tier.values) {
       final ratio = contrast(Tokens.onTier(t), Tokens.tierColor(t));
-      expect(ratio, greaterThanOrEqualTo(4.5), reason: '$t ratio $ratio');
-    }
-  });
-
-  test('onTier is ink on toss and white on use/give', () {
-    expect(Tokens.onTier(Tier.toss), Tokens.ink);
-    expect(Tokens.onTier(Tier.use), Colors.white);
-    expect(Tokens.onTier(Tier.give), Colors.white);
-  });
-
-  test('stamp ink for every tier has 3:1 contrast on paper', () {
-    for (final t in Tier.values) {
-      final ratio = contrast(Tokens.stampColor(t), Tokens.paper);
       expect(ratio, greaterThanOrEqualTo(3.0), reason: '$t ratio $ratio');
     }
   });
 
-  testWidgets('buildTheme uses PublicSans and paper background',
-      (tester) async {
+  test('tier ink is legible on its tint (4.5:1) and on white (4.5:1)', () {
+    for (final t in Tier.values) {
+      expect(
+        contrast(Tokens.tierInk(t), Tokens.tierTint(t)),
+        greaterThanOrEqualTo(4.5),
+        reason: '$t on tint',
+      );
+      expect(
+        contrast(Tokens.tierInk(t), Tokens.surface),
+        greaterThanOrEqualTo(4.5),
+        reason: '$t on white',
+      );
+    }
+  });
+
+  test('muted text is 4.5:1 on white and on the page ground', () {
+    expect(contrast(Tokens.muted, Tokens.surface), greaterThanOrEqualTo(4.5));
+    expect(contrast(Tokens.muted, Tokens.bg), greaterThanOrEqualTo(4.5));
+  });
+
+  testWidgets('buildTheme uses Nunito and the pale ground', (tester) async {
     final theme = buildTheme();
-    expect(theme.scaffoldBackgroundColor, Tokens.paper);
-    expect(theme.textTheme.bodyMedium?.fontFamily, Tokens.bodyFont);
+    expect(theme.scaffoldBackgroundColor, Tokens.bg);
+    expect(theme.textTheme.bodyMedium?.fontFamily, Tokens.fontFamily);
     expect(theme.textTheme.bodyMedium?.fontSize, 15);
-    expect(theme.textTheme.bodySmall?.fontSize, 13);
-    expect(theme.textTheme.titleLarge?.fontSize, 22);
+    expect(theme.textTheme.bodyMedium?.fontWeight, FontWeight.w700);
+    expect(theme.textTheme.headlineMedium?.fontWeight, FontWeight.w900);
     expect(theme.textTheme.bodyMedium?.color, Tokens.ink);
     final btn = theme.filledButtonTheme.style!;
     expect(btn.backgroundColor?.resolve({}), Tokens.ink);
-    expect(btn.foregroundColor?.resolve({}), Tokens.paper);
-    expect(btn.minimumSize?.resolve({})?.height, 48);
+    expect(btn.minimumSize?.resolve({})?.height, greaterThanOrEqualTo(44));
     expect(btn.elevation?.resolve({}), 0);
   });
 
-  testWidgets('bundled variable fonts render distinct weights',
-      (tester) async {
+  testWidgets('bundled Nunito renders distinct weights', (tester) async {
     await loadAppFonts();
-    final theme = buildTheme();
-    double width(TextStyle base, FontWeight w) {
-      final tp = TextPainter(
-        text: TextSpan(
-          text: 'Second Look USE GIVE TOSS',
-          style: base.copyWith(fontSize: 40, fontWeight: w),
+    double width(FontWeight w) => (TextPainter(
+      text: TextSpan(
+        text: 'Second Look Pebble',
+        style: TextStyle(
+          fontFamily: Tokens.fontFamily,
+          fontSize: 40,
+          fontWeight: w,
         ),
-        textDirection: TextDirection.ltr,
-      )..layout();
-      return tp.width;
-    }
-
-    // Heavier weights are wider; equal widths would mean the wght axis is
-    // not applied (or the font failed to load and fell back to Ahem).
-    final body = theme.textTheme.bodyMedium!;
-    final ps = [
-      for (final w in [FontWeight.w400, FontWeight.w600, FontWeight.w700])
-        width(body, w)
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout()).width;
+    // Heavier weights are wider; equal widths would mean the wght axis is not
+    // applied (or the font failed to load and fell back to Ahem).
+    final ws = [
+      for (final w in [FontWeight.w600, FontWeight.w800, FontWeight.w900])
+        width(w),
     ];
-    expect(ps[1], greaterThan(ps[0]));
-    expect(ps[2], greaterThan(ps[1]));
-    final display = const TextStyle(fontFamily: Tokens.displayFont);
-    final bs = [
-      for (final w in [FontWeight.w800, FontWeight.w900]) width(display, w)
-    ];
-    expect(bs[1], greaterThan(bs[0]));
-    // Explicit FontVariation also works.
-    TextStyle v(double n) => display.copyWith(
-        fontSize: 40, fontVariations: [FontVariation('wght', n)]);
-    double vw(double n) => (TextPainter(
-          text: TextSpan(text: 'USE GIVE TOSS', style: v(n)),
-          textDirection: TextDirection.ltr,
-        )..layout())
-            .width;
-    expect(vw(900), greaterThan(vw(800)));
+    expect(ws[1], greaterThan(ws[0]));
+    expect(ws[2], greaterThan(ws[1]));
   });
 }

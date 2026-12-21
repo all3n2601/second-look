@@ -14,7 +14,8 @@ Future<void> Function() logDiversionFor(
   WidgetRef ref,
   Tier tier,
   String categoryId,
-) => () => resolveDiversionLog(ref, tier, categoryId)();
+) =>
+    () => resolveDiversionLog(ref, tier, categoryId)();
 
 /// Like [logDiversionFor] but reads the providers now, so the returned action
 /// does not touch [ref] and still completes if the screen is disposed first.

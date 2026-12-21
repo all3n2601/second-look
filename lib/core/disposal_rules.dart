@@ -11,6 +11,8 @@ class DisposalRule {
     required this.id,
     required this.name,
     required this.kind,
+    this.emoji = '',
+    this.headline = '',
     required this.hazard,
     required this.guidance,
     required this.osmFilter,
@@ -25,6 +27,13 @@ class DisposalRule {
   final String id;
   final String name;
   final ItemKind kind;
+
+  /// One emoji for the category's rounded tile. Empty if the data lacks one.
+  final String emoji;
+
+  /// One-sentence answer (at most 60 characters) written from [guidance].
+  /// Empty if the data lacks one; callers fall back to the guidance text.
+  final String headline;
   final String hazard;
   final String guidance;
 
@@ -50,26 +59,30 @@ class DisposalRule {
   /// the trash, so it counts zero kg and zero CO2e and is not logged.
   final bool divertsFromTrash;
 
+  static String _text(Object? v) => v is String ? v.trim() : '';
+
   factory DisposalRule.fromJson(Map<String, dynamic> json) => DisposalRule(
-        id: json['id'] as String,
-        name: json['name'] as String,
-        kind: ItemKind.parse(json['kind']),
-        hazard: json['hazard'] as String,
-        guidance: json['guidance'] as String,
-        osmFilter: (json['osmFilter'] as String?) ?? '',
-        reuseTip: json['reuseTip'] as String?,
-        kgPerItem: (json['kgPerItem'] as num).toDouble(),
-        co2ePerItem: (json['co2ePerItem'] as num).toDouble(),
-        source: json['source'] as String,
-        nearbyCaveat: json['nearbyCaveat'] as String?,
-        divertsFromTrash: (json['divertsFromTrash'] as bool?) ?? true,
-      );
+    id: json['id'] as String,
+    name: json['name'] as String,
+    kind: ItemKind.parse(json['kind']),
+    emoji: _text(json['emoji']),
+    headline: _text(json['headline']),
+    hazard: json['hazard'] as String,
+    guidance: json['guidance'] as String,
+    osmFilter: (json['osmFilter'] as String?) ?? '',
+    reuseTip: json['reuseTip'] as String?,
+    kgPerItem: (json['kgPerItem'] as num).toDouble(),
+    co2ePerItem: (json['co2ePerItem'] as num).toDouble(),
+    source: json['source'] as String,
+    nearbyCaveat: json['nearbyCaveat'] as String?,
+    divertsFromTrash: (json['divertsFromTrash'] as bool?) ?? true,
+  );
 }
 
 class RuleBook {
   RuleBook._(this.method, List<DisposalRule> rules)
-      : _rules = List.unmodifiable(rules),
-        _byId = {for (final r in rules) r.id: r};
+    : _rules = List.unmodifiable(rules),
+      _byId = {for (final r in rules) r.id: r};
 
   static const assetPath = 'assets/disposal_rules.json';
 
