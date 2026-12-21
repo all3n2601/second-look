@@ -13,7 +13,7 @@ PAD = 150  # dark strip under the app, captions live here (nothing in the app is
 FONT = os.path.join(os.path.dirname(__file__), "../../assets/fonts/Nunito-VF.ttf")
 CAPTIONS = {
     0: "Real sign-up against a local Supabase backend (email + password)",
-    1: "Real photo pipeline: downscale, strip EXIF, local identify function, real model. The preview is a static frame (no camera on the simulator). Verdict: alkaline can go in the trash",
+    1: "Real photo pipeline into the local backend, identified by a real model. Preview is a static frame. Verdict: alkaline can go in the trash",
     2: "An old phone: electronics drop-off, nearest places and a map",
     3: "Food: use it up first, with recipes from the local recipes function",
     5: "A reusable bulb: real seeded listings nearby with distances. Claim one",

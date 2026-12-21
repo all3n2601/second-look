@@ -199,6 +199,7 @@ void main() {
 
   testWidgets('Second Look full-stack demo', (tester) async {
     WidgetsApp.debugAllowBannerOverride = false;
+    tester.testTextInput.register(); // keep iOS autofill / Save Password sheets out of the recording
     HttpOverrides.global = null; // real network, not the test binding's mock
     SharedPreferences.setMockInitialValues({});
     // Same initialisation as lib/main.dart.

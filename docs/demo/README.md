@@ -118,3 +118,16 @@ cd docs/demo && python3 make_narration.py
 Needs macOS (`say`), `ffmpeg` and `ffprobe`. Edit the `LINES` list in `make_narration.py` to
 change the wording or timing (start second, text). Install the premium voice in
 System Settings > Accessibility > Spoken Content > System voice > Manage Voices if it is missing.
+
+## Full-stack demo (`second-look-demo-fullstack.mp4`, about 2:50)
+
+A real screen recording of the app against the **local Docker Supabase stack** (auth, Postgres, storage, edge functions `identify` and `recipes`, called through a real hosted model). Nothing is mocked except the camera: the simulator has none, so `integration_test/demo_flow_fullstack_test.dart` fakes the camera gateway with real JPEGs from `integration_test/fixtures/` (the preview is a static frame; a shutter tap runs the real downscale + EXIF strip + identify call). Photo pick uses a fake picker the same way.
+
+Shown for real: sign-up with a throwaway local account, batteries scan (the real model says alkaline, so "trash is fine"), old phone -> electronics drop-offs, strawberries -> recipes, LED bulb -> seeded listings and a real claim, chair -> "List yours" (insert + photo upload) and the new listing appearing, My impact, Settings (account email, units, radius, text size, privacy), AI off -> Scan card -> on, sign-out cancelled. Not shown: a lithium-battery hazard result (no photo the model rated hazardous).
+
+```sh
+tool/local_stack.sh up                      # backend; the script also resets the seed
+docs/demo/record_demo_fullstack.sh UDID /tmp/fs_work
+python3 docs/demo/make_captions_fullstack.py /tmp/fs_work/raw.mov /tmp/fs_work/caps.txt \
+  docs/demo/second-look-demo-fullstack.mp4 3.5 1.55   # needs Pillow; pads a 150 px caption strip under the app
+```
