@@ -20,8 +20,17 @@ Guest mode by default, optional email account, no ads, no dark mode.
 
 ## Demo video
 
-See [`docs/demo/README.md`](docs/demo/README.md) (the video itself is
-`docs/demo/second-look-demo.mp4`). The shot-by-shot script is
+**Watch the demo on YouTube: https://youtube.com/shorts/snz3Xa7ciEE**
+
+It runs the app on an Android emulator whose virtual camera is pointed at real
+photographs, against a local Docker Supabase backend and a real model, with a
+voiceover (macOS text-to-speech). It shows live scans of strawberries (Use it),
+a wooden chair (Give it) and an old phone (Toss it right), a hand-picked lithium
+battery ("Don't put it in the bin"), My impact and Settings.
+
+More recordings, how they were made and the re-record scripts are in
+[`docs/demo/README.md`](docs/demo/README.md). The 40 second trailer is in
+[`docs/trailer/`](docs/trailer/). The shot-by-shot script is
 [`docs/demo-script.md`](docs/demo-script.md).
 
 ## The loop
