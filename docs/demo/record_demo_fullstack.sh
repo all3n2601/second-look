@@ -15,7 +15,7 @@ xcrun simctl bootstatus "$UDID" -b >/dev/null
 cd "$ROOT"
 ANON="$("$ROOT/tool/local_stack.sh" env | sed -n 's/.*SUPABASE_ANON_KEY=\([^ ]*\).*/\1/p')"
 [ -n "$ANON" ] || ANON="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZS1kZW1vIiwicm9sZSI6ImFub24iLCJleHAiOjE5ODM4MTI5OTZ9.CRXP1A7WOeoJeXxjNni43kdQwgnWNReilDMblYTn_I0"
-curl -fsS -XDELETE localhost:8787/demo/queue >/dev/null
+"$ROOT/tool/local_stack.sh" reset >/dev/null 2>&1  # fresh seed: unclaimed listings, no old users
 flutter test integration_test/demo_flow_fullstack_test.dart -d "$UDID" \
   --dart-define=SUPABASE_URL=http://127.0.0.1:54321 --dart-define=SUPABASE_ANON_KEY="$ANON" \
   --dart-define=FIXTURE_DIR="$ROOT/integration_test/fixtures" >"$LOG" 2>&1 &
