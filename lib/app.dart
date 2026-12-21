@@ -164,6 +164,7 @@ class SecondLookApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return MaterialApp.router(
+      debugShowCheckedModeBanner: false,
       title: 'Second Look',
       theme: buildTheme(),
       routerConfig: ref.watch(routerProvider),

@@ -47,3 +47,7 @@ ios/Runner/GeneratedPluginRegistrant.*
 
 # Supabase CLI link state
 supabase/.temp/
+
+# Local dev stack
+supabase/.env.local
+supabase/local/.run/

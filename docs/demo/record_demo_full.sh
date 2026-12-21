@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# Records the full (about 2.5 min) walk-through starting at the splash.
+# Usage: docs/demo/record_demo_full.sh [SIMULATOR_UDID] [OUT_DIR]
+# Output: OUT_DIR/raw.mov and OUT_DIR/caps.txt ("<n|END> <seconds since the
+# recorder started>"). Captions are then burned in by docs/demo/make_captions.py.
+set -euo pipefail
+UDID="${1:-AF9EB808-8912-41FC-86AB-8977D6AFADA4}"
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+OUT="${2:-$ROOT/docs/demo/work}"
+LOG="$OUT/test.log"
+mkdir -p "$OUT"; rm -f "$OUT/raw.mov" "$OUT/caps.txt"; : > "$OUT/caps.txt"
+pkill -f "flutter_tools.snapshot run" 2>/dev/null || true
+xcrun simctl bootstatus "$UDID" -b >/dev/null
+cd "$ROOT"
+flutter test integration_test/demo_flow_full_test.dart -d "$UDID" >"$LOG" 2>&1 &
+TEST_PID=$!
+REC_PID=""; T0=""; SEEN=0
+cleanup() { if [ -n "$REC_PID" ] && kill -0 "$REC_PID" 2>/dev/null; then kill -INT "$REC_PID" 2>/dev/null || true; wait "$REC_PID" 2>/dev/null || true; fi; }
+trap cleanup EXIT
+while kill -0 "$TEST_PID" 2>/dev/null; do
+  if [ -z "$REC_PID" ] && grep -q DEMO_READY "$LOG"; then
+    xcrun simctl io "$UDID" recordVideo --codec=h264 --force "$OUT/raw.mov" >/dev/null 2>&1 &
+    REC_PID=$!; T0=$(python3 -c 'import time;print(time.time())'); echo "recording started"
+  fi
+  if [ -n "$T0" ]; then
+    N=$(grep -c -E '^(CAP [0-9]+|CAP_END|APP_START)$' "$LOG" || true)
+    if [ "$N" -gt "$SEEN" ]; then
+      L=$(grep -E '^(CAP [0-9]+|CAP_END|APP_START)$' "$LOG" | sed -n "$((SEEN + 1))p")
+      T=$(python3 -c "import time;print(round(time.time()-$T0,2))")
+      echo "${L#CAP } $T" | sed 's/CAP_END/END/' >> "$OUT/caps.txt"; SEEN=$((SEEN + 1)); continue
+    fi
+  fi
+  sleep 0.2
+done
+set +e; wait "$TEST_PID"; STATUS=$?; set -e
+sleep 2; cleanup; REC_PID=""
+echo "test exit status: $STATUS (log: $LOG)"; exit "$STATUS"

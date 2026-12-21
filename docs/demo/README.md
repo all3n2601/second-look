@@ -63,3 +63,44 @@ rm docs/demo/raw.mov
 
 The first run includes a full iOS build (a few minutes) before the recording
 starts. Re-running the script overwrites everything in `shots/`.
+
+## Full-length demo with captions
+
+`second-look-demo-full.mp4` is a second real screen recording of the debug build
+on the same simulator: about 167 s, 604x1312, about 5 MB, no audio, with
+burned-in captions. It starts at the splash like the production app, then:
+login (Continue as guest), Scan (camera-off card), the list picker (battery) ->
+Result -> Toss map and "I dropped it off", Use (strawberries, recipe card,
+"I used it"), Give (chair, empty board, "List yours" form), My impact with the
+two logged items, a Settings tour (units to Metric, text size Large then Normal,
+"What leaves your phone", the Reset my impact confirm cancelled, About), and back
+to Scan.
+
+Real vs pushed: the splash, login, picker, Toss and every "done" button are
+tapped through the app. The strawberries and chair Result screens are opened by
+pushing `/result` with a prepared scan (the simulator has no camera). Scan
+cache and impact log are in-memory and start empty; location is fixed to Boston;
+no Supabase, so no accounts and no live AI scanning is shown. Captions are
+rendered with Pillow (this ffmpeg has no drawtext) and overlaid with a 0.2 s
+fade. Some captions sit over the bottom action button.
+
+Re-record (the simulator must be booted):
+
+```sh
+pkill -f "flutter_tools.snapshot run"
+docs/demo/record_demo_full.sh AF9EB808-8912-41FC-86AB-8977D6AFADA4 /tmp/demo-work   # raw.mov + caps.txt
+python3 docs/demo/make_captions.py /tmp/demo-work/raw.mov /tmp/demo-work/caps.txt \
+  docs/demo/second-look-demo-full.mp4 3.7 1.06   # needs Pillow; trims the pre-app lead-in, 1.06x
+```
+
+The test is `integration_test/demo_flow_full_test.dart`.
+
+## Android emulator with live camera
+
+`second-look-demo-android-camera.mp4` (2:43, 720 px wide, about 3.5 MB; the first cut is kept as `second-look-demo-android-camera-v1.mp4`) shows the release-style UI (no DEBUG banner) on an Android 36 emulator. The emulator's virtual-scene camera is pointed at real photographs, so the scan screen shows a live preview and each shutter press runs the real pipeline: downscale and EXIF strip, local identify edge function, real model. Three scans, each in its own segment (photo swapped by rewriting the virtual poster in `emulator/resources/Toren1BD.posters` and cold-restarting the emulator, then the segments are concatenated):
+
+1. Strawberries: Use it, recipes, I used it (splash and Continue as guest first).
+2. Wooden chair: real model answer, then Give. The local seed has no furniture listings, so the Give screen honestly shows "Nothing listed yet" (no claim shown).
+3. Old phone: electronics, Toss it right, drop-offs; then Pick from a list, lithium battery: "Don't put it in the bin" and the drop-off map. None of the photos classifies as hazardous with the real model (old phone, LED bulb and paint can are all "object" rules), so the hazardous item is picked by hand.
+
+Ends on My impact (3 things, real totals) and Settings. Android's own location-accuracy prompt appears over the Give and drop-off screens because the emulator has location off. The debug manifest allows cleartext HTTP so the app can reach the host stack at `10.0.2.2:54321`. Captions: `make_captions_android.py`.
