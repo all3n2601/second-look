@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="610" viewBox="0 0 1040 610" role="img" aria-labelledby="t d">
+  <title id="t">What leaves your phone</title>
+  <desc id="d">Left: the scan cache, impact log, recent scans, settings and exact position stay on the phone. Right: seven kinds of data that are sent only when you use the matching feature, with the service each goes to.</desc>
+  <defs><clipPath id="c"><rect width="1040" height="610" rx="24"/></clipPath></defs>
+  <g clip-path="url(#c)" font-family="Nunito, 'Segoe UI', system-ui, sans-serif">
+    <rect width="1040" height="610" fill="#EEF3FF"/>
+    <text x="30" y="40" font-size="13" font-weight="900" fill="#5B6B8C" text-anchor="start">WHAT LEAVES YOUR PHONE</text>
+    <text x="30" y="40" font-size="13" fill="none"> </text>
+    <rect x="30" y="62" width="290" height="462" rx="22" fill="#DDF6EA" stroke="#16A36B" stroke-width="2"/>
+    <g transform="translate(52 82)"><rect x="0" y="11" width="26" height="20" rx="5" fill="#16A36B"/><path d="M5 11V8a8 8 0 0 1 16 0v3" fill="none" stroke="#16A36B" stroke-width="3.5" stroke-linecap="round"/><circle cx="13" cy="21" r="3" fill="#FFFFFF"/></g>
+    <text x="92" y="106" font-size="19" font-weight="900" fill="#0C7A50" text-anchor="start">Stays on the phone</text>
+    <circle cx="62" cy="145" r="10" fill="#16A36B"/><path d="M57 145L60.5 148.5L67 141" fill="none" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="84" y="150" font-size="14.5" font-weight="900" fill="#12203F" text-anchor="start">Scan cache</text>
+    <text x="84" y="169" font-size="12" font-weight="700" fill="#0C7A50" text-anchor="start">sqflite, keyed by image hash</text>
+    <circle cx="62" cy="211" r="10" fill="#16A36B"/><path d="M57 211L60.5 214.5L67 207" fill="none" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="84" y="216" font-size="14.5" font-weight="900" fill="#12203F" text-anchor="start">Impact log</text>
+    <text x="84" y="235" font-size="12" font-weight="700" fill="#0C7A50" text-anchor="start">every completion tap, local-first</text>
+    <circle cx="62" cy="277" r="10" fill="#16A36B"/><path d="M57 277L60.5 280.5L67 273" fill="none" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="84" y="282" font-size="14.5" font-weight="900" fill="#12203F" text-anchor="start">Recent scans</text>
+    <circle cx="62" cy="325" r="10" fill="#16A36B"/><path d="M57 325L60.5 328.5L67 321" fill="none" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="84" y="330" font-size="14.5" font-weight="900" fill="#12203F" text-anchor="start">All settings</text>
+    <text x="84" y="349" font-size="12" font-weight="700" fill="#0C7A50" text-anchor="start">shared_preferences</text>
+    <circle cx="62" cy="391" r="10" fill="#16A36B"/><path d="M57 391L60.5 394.5L67 387" fill="none" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="84" y="396" font-size="14.5" font-weight="900" fill="#12203F" text-anchor="start">Exact position</text>
+    <text x="84" y="415" font-size="12" font-weight="700" fill="#0C7A50" text-anchor="start">distances are computed here</text>
+    <text x="52" y="470" font-size="12" font-weight="800" fill="#0C7A50" text-anchor="start">Guest first: accounts are optional.</text>
+    <text x="52" y="487" font-size="12" font-weight="800" fill="#0C7A50" text-anchor="start">Email and password go only</text>
+    <text x="52" y="504" font-size="12" font-weight="800" fill="#0C7A50" text-anchor="start">to Supabase Auth.</text>
+    <rect x="350" y="62" width="660" height="462" rx="22" fill="#FFFFFF" stroke="#B9C6E8" stroke-width="2"/>
+    <g transform="translate(372 82)"><path d="M2 14L28 2L18 28L14 17Z" fill="#3B6BFF" stroke="#3B6BFF" stroke-width="3" stroke-linejoin="round"/></g>
+    <text x="412" y="106" font-size="19" font-weight="900" fill="#2A4FD0" text-anchor="start">Sent, only when you use the feature</text>
+    <rect x="366" y="126" width="628" height="50" rx="14" fill="#F3F7FF"/>
+    <text x="382" y="147" font-size="12.5" font-weight="800" fill="#12203F" text-anchor="start">Scan photo: 1024 px JPEG, EXIF stripped</text>
+    <text x="382" y="165" font-size="11.5" font-weight="700" fill="#5B6B8C" text-anchor="start">A scan with Identify items with AI on</text>
+    <path d="M712 151H730M724 145L731 151L724 157" fill="none" stroke="#3B6BFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="744" y="147" font-size="12.5" font-weight="900" fill="#2A4FD0" text-anchor="start">Supabase identify</text>
+    <text x="744" y="165" font-size="11.5" font-weight="700" fill="#5B6B8C" text-anchor="start">then the model; not stored</text>
+    <rect x="366" y="182" width="628" height="50" rx="14" fill="#F3F7FF"/>
+    <text x="382" y="203" font-size="12.5" font-weight="800" fill="#12203F" text-anchor="start">Item name and days left</text>
+    <text x="382" y="221" font-size="11.5" font-weight="700" fill="#5B6B8C" text-anchor="start">Opening Use for food</text>
+    <path d="M712 207H730M724 201L731 207L724 213" fill="none" stroke="#3B6BFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="744" y="203" font-size="12.5" font-weight="900" fill="#2A4FD0" text-anchor="start">Supabase recipes</text>
+    <rect x="366" y="238" width="628" height="50" rx="14" fill="#F3F7FF"/>
+    <text x="382" y="259" font-size="12.5" font-weight="800" fill="#12203F" text-anchor="start">Location rounded to about 100 m</text>
+    <text x="382" y="277" font-size="11.5" font-weight="700" fill="#5B6B8C" text-anchor="start">Toss and Give lookups</text>
+    <path d="M712 263H730M724 257L731 263L724 269" fill="none" stroke="#3B6BFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="744" y="259" font-size="12.5" font-weight="900" fill="#2A4FD0" text-anchor="start">Overpass API (OpenStreetMap)</text>
+    <text x="744" y="277" font-size="11.5" font-weight="700" fill="#5B6B8C" text-anchor="start">public, a third party</text>
+    <rect x="366" y="294" width="628" height="50" rx="14" fill="#F3F7FF"/>
+    <text x="382" y="315" font-size="12.5" font-weight="800" fill="#12203F" text-anchor="start">Location, for nearby listings</text>
+    <text x="382" y="333" font-size="11.5" font-weight="700" fill="#5B6B8C" text-anchor="start">Opening Give for an object</text>
+    <path d="M712 319H730M724 313L731 319L724 325" fill="none" stroke="#3B6BFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="744" y="315" font-size="12.5" font-weight="900" fill="#2A4FD0" text-anchor="start">Supabase nearby_listings</text>
+    <rect x="366" y="350" width="628" height="50" rx="14" fill="#F3F7FF"/>
+    <text x="382" y="371" font-size="12.5" font-weight="800" fill="#12203F" text-anchor="start">Listing: title, category, ~100 m location</text>
+    <text x="382" y="389" font-size="11.5" font-weight="700" fill="#5B6B8C" text-anchor="start">Plus optional photo and device id, on List item</text>
+    <path d="M712 375H730M724 369L731 375L724 381" fill="none" stroke="#3B6BFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="744" y="371" font-size="12.5" font-weight="900" fill="#2A4FD0" text-anchor="start">Supabase listings, listing-photos</text>
+    <text x="744" y="389" font-size="11.5" font-weight="700" fill="#5B6B8C" text-anchor="start">clients cannot read device_id</text>
+    <rect x="366" y="406" width="628" height="50" rx="14" fill="#F3F7FF"/>
+    <text x="382" y="427" font-size="12.5" font-weight="800" fill="#12203F" text-anchor="start">Claim: listing id and device id</text>
+    <text x="382" y="445" font-size="11.5" font-weight="700" fill="#5B6B8C" text-anchor="start">Claim</text>
+    <path d="M712 431H730M724 425L731 431L724 437" fill="none" stroke="#3B6BFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="744" y="427" font-size="12.5" font-weight="900" fill="#2A4FD0" text-anchor="start">Supabase claim_listing</text>
+    <rect x="366" y="462" width="628" height="50" rx="14" fill="#F3F7FF"/>
+    <text x="382" y="483" font-size="12.5" font-weight="800" fill="#12203F" text-anchor="start">Diversion: device id, tier, category id, kg, CO2e</text>
+    <text x="382" y="501" font-size="11.5" font-weight="700" fill="#5B6B8C" text-anchor="start">Each completion tap, best effort</text>
+    <path d="M712 487H730M724 481L731 487L724 493" fill="none" stroke="#3B6BFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="744" y="483" font-size="12.5" font-weight="900" fill="#2A4FD0" text-anchor="start">Supabase diversions</text>
+    <text x="744" y="501" font-size="11.5" font-weight="700" fill="#5B6B8C" text-anchor="start">write-only for clients</text>
+    <rect x="30" y="540" width="980" height="52" rx="16" fill="#FFF0CC" stroke="#F59E0B" stroke-width="2"/>
+    <text x="48" y="563" font-size="13" font-weight="800" fill="#9A5B00" text-anchor="start">Use my location off: the fallback centre (Northeastern, Boston) is used instead of GPS.</text>
+    <text x="48" y="581" font-size="13" font-weight="800" fill="#9A5B00" text-anchor="start">Identify items with AI off: no photo or item name is sent.</text>
+  </g>
+</svg>

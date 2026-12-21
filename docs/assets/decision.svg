@@ -1,0 +1,92 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="580" viewBox="0 0 960 580" role="img" aria-labelledby="t d">
+  <title id="t">Decision engine rules</title>
+  <desc id="d">Confidence under 0.6, unknown kind or an id not in the rules goes to the manual category picker. Hazardous items offer Toss only. Food already past its date offers Toss only; food with 0 or unknown days left offers Use and Toss; food with 1 or more days left offers Use, Give and Toss. A reusable object in good or fair condition offers Use (where the category has a reuse tip), Give and Toss; any other object offers Toss only.</desc>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M1 1L9 5L1 9" fill="none" stroke="#5B6B8C" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></marker>
+    <clipPath id="c"><rect width="960" height="580" rx="24"/></clipPath>
+  </defs>
+  <g clip-path="url(#c)" font-family="Nunito, 'Segoe UI', system-ui, sans-serif">
+    <rect width="960" height="580" fill="#EEF3FF"/>
+    <text x="30" y="36" font-size="13" font-weight="800" fill="#5B6B8C" letter-spacing="1.2">DECISION ENGINE: CATEGORY PLUS CONTEXT IN, RANKED ACTIONS OUT</text>
+
+    <g fill="none" stroke="#5B6B8C" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#a)">
+      <path d="M250 90H702"/>
+      <path d="M250 162H702"/>
+      <path d="M140 121V140"/>
+      <path d="M140 184V374"/>
+      <path d="M250 396H290V306H350"/>
+      <path d="M250 396H290V486H350"/>
+      <path d="M530 306H570V234H702"/>
+      <path d="M530 306H702"/>
+      <path d="M530 306H570V378H702"/>
+      <path d="M530 486H570V450H702"/>
+      <path d="M530 486H570V522H702"/>
+    </g>
+    <text x="476" y="82" text-anchor="middle" font-size="12.5" font-weight="800" fill="#2A4FD0">yes</text>
+    <text x="476" y="154" text-anchor="middle" font-size="12.5" font-weight="800" fill="#2A4FD0">yes</text>
+    <text x="150" y="136" text-anchor="start" font-size="12.5" font-weight="800" fill="#2A4FD0">no</text>
+    <text x="150" y="290" text-anchor="start" font-size="12.5" font-weight="800" fill="#2A4FD0">no</text>
+    <text x="320" y="298" text-anchor="middle" font-size="12.5" font-weight="800" fill="#12203F">food</text>
+    <text x="320" y="478" text-anchor="middle" font-size="12.5" font-weight="800" fill="#12203F">object</text>
+    <text x="636" y="226" text-anchor="middle" font-size="12.5" font-weight="800" fill="#12203F">past its date</text>
+    <text x="636" y="298" text-anchor="middle" font-size="12.5" font-weight="800" fill="#12203F">0 or unknown</text>
+    <text x="636" y="370" text-anchor="middle" font-size="12.5" font-weight="800" fill="#12203F">1 or more days</text>
+    <text x="636" y="442" text-anchor="middle" font-size="12.5" font-weight="800" fill="#2A4FD0">yes</text>
+    <text x="636" y="514" text-anchor="middle" font-size="12.5" font-weight="800" fill="#2A4FD0">no</text>
+    <rect x="30" y="59" width="220" height="62" rx="16" fill="#FFFFFF" stroke="#B9C6E8" stroke-width="2"/>
+    <text x="140.0" y="78" text-anchor="middle" font-size="13.5" font-weight="800" fill="#12203F">Confidence under 0.6,</text>
+    <text x="140.0" y="95" text-anchor="middle" font-size="13.5" font-weight="800" fill="#12203F">kind unknown, or id</text>
+    <text x="140.0" y="112" text-anchor="middle" font-size="13.5" font-weight="800" fill="#12203F">not in the rules?</text>
+    <rect x="30" y="140" width="220" height="44" rx="16" fill="#FFFFFF" stroke="#B9C6E8" stroke-width="2"/>
+    <text x="140.0" y="167" text-anchor="middle" font-size="13.5" font-weight="800" fill="#12203F">Hazardous category?</text>
+    <rect x="30" y="374" width="220" height="44" rx="16" fill="#FFFFFF" stroke="#B9C6E8" stroke-width="2"/>
+    <text x="140.0" y="401" text-anchor="middle" font-size="13.5" font-weight="800" fill="#12203F">Food or object?</text>
+    <rect x="350" y="278" width="180" height="56" rx="16" fill="#FFFFFF" stroke="#B9C6E8" stroke-width="2"/>
+    <text x="440.0" y="302" text-anchor="middle" font-size="13.5" font-weight="800" fill="#12203F">Food: how many</text>
+    <text x="440.0" y="320" text-anchor="middle" font-size="13.5" font-weight="800" fill="#12203F">days are left?</text>
+    <rect x="350" y="454" width="180" height="64" rx="16" fill="#FFFFFF" stroke="#B9C6E8" stroke-width="2"/>
+    <text x="440.0" y="474" text-anchor="middle" font-size="13.5" font-weight="800" fill="#12203F">Object: reusable and</text>
+    <text x="440.0" y="491" text-anchor="middle" font-size="13.5" font-weight="800" fill="#12203F">in good or fair</text>
+    <text x="440.0" y="508" text-anchor="middle" font-size="13.5" font-weight="800" fill="#12203F">condition?</text>
+    <rect x="702" y="62" width="228" height="56" rx="14" fill="#FFFFFF" stroke="#5B6B8C" stroke-width="2.2" stroke-dasharray="6 5"/>
+    <text x="716" y="86" font-size="14.5" font-weight="900" fill="#12203F">Manual category picker</text>
+    <text x="716" y="105" font-size="11.5" font-weight="700" fill="#5B6B8C">The app never guesses silently</text>
+    <rect x="702" y="134" width="228" height="56" rx="14" fill="#FFFFFF" stroke="#F59E0B" stroke-width="2.2"/>
+    <rect x="716" y="142" width="50" height="22" rx="11" fill="#FFF0CC" stroke="#F59E0B" stroke-width="1.5"/>
+    <text x="741.0" y="157.5" text-anchor="middle" font-size="12.5" font-weight="900" fill="#9A5B00">Toss</text>
+    <text x="774" y="158" font-size="12.5" font-weight="900" fill="#12203F">only</text>
+    <text x="716" y="180" font-size="11.5" font-weight="700" fill="#5B6B8C">Use and Give are never offered</text>
+    <rect x="702" y="206" width="228" height="56" rx="14" fill="#FFFFFF" stroke="#F59E0B" stroke-width="2.2"/>
+    <rect x="716" y="214" width="50" height="22" rx="11" fill="#FFF0CC" stroke="#F59E0B" stroke-width="1.5"/>
+    <text x="741.0" y="229.5" text-anchor="middle" font-size="12.5" font-weight="900" fill="#9A5B00">Toss</text>
+    <text x="774" y="230" font-size="12.5" font-weight="900" fill="#12203F">only</text>
+    <text x="716" y="252" font-size="11.5" font-weight="700" fill="#5B6B8C">Food already past its date</text>
+    <rect x="702" y="278" width="228" height="56" rx="14" fill="#FFFFFF" stroke="#16A36B" stroke-width="2.2"/>
+    <rect x="716" y="286" width="46" height="22" rx="11" fill="#DDF6EA" stroke="#16A36B" stroke-width="1.5"/>
+    <text x="739.0" y="301.5" text-anchor="middle" font-size="12.5" font-weight="900" fill="#0C7A50">Use</text>
+    <rect x="770" y="286" width="50" height="22" rx="11" fill="#FFF0CC" stroke="#F59E0B" stroke-width="1.5"/>
+    <text x="795.0" y="301.5" text-anchor="middle" font-size="12.5" font-weight="900" fill="#9A5B00">Toss</text>
+    <text x="716" y="324" font-size="11.5" font-weight="700" fill="#5B6B8C">Food, 0 or unknown days left</text>
+    <rect x="702" y="350" width="228" height="56" rx="14" fill="#FFFFFF" stroke="#16A36B" stroke-width="2.2"/>
+    <rect x="716" y="358" width="46" height="22" rx="11" fill="#DDF6EA" stroke="#16A36B" stroke-width="1.5"/>
+    <text x="739.0" y="373.5" text-anchor="middle" font-size="12.5" font-weight="900" fill="#0C7A50">Use</text>
+    <rect x="770" y="358" width="50" height="22" rx="11" fill="#E3EAFF" stroke="#3B6BFF" stroke-width="1.5"/>
+    <text x="795.0" y="373.5" text-anchor="middle" font-size="12.5" font-weight="900" fill="#2A4FD0">Give</text>
+    <rect x="828" y="358" width="50" height="22" rx="11" fill="#FFF0CC" stroke="#F59E0B" stroke-width="1.5"/>
+    <text x="853.0" y="373.5" text-anchor="middle" font-size="12.5" font-weight="900" fill="#9A5B00">Toss</text>
+    <text x="716" y="396" font-size="11.5" font-weight="700" fill="#5B6B8C">Give goes to the nearest pantry</text>
+    <rect x="702" y="422" width="228" height="56" rx="14" fill="#FFFFFF" stroke="#16A36B" stroke-width="2.2"/>
+    <rect x="716" y="430" width="46" height="22" rx="11" fill="#DDF6EA" stroke="#16A36B" stroke-width="1.5"/>
+    <text x="739.0" y="445.5" text-anchor="middle" font-size="12.5" font-weight="900" fill="#0C7A50">Use</text>
+    <rect x="770" y="430" width="50" height="22" rx="11" fill="#E3EAFF" stroke="#3B6BFF" stroke-width="1.5"/>
+    <text x="795.0" y="445.5" text-anchor="middle" font-size="12.5" font-weight="900" fill="#2A4FD0">Give</text>
+    <rect x="828" y="430" width="50" height="22" rx="11" fill="#FFF0CC" stroke="#F59E0B" stroke-width="1.5"/>
+    <text x="853.0" y="445.5" text-anchor="middle" font-size="12.5" font-weight="900" fill="#9A5B00">Toss</text>
+    <text x="716" y="468" font-size="11.5" font-weight="700" fill="#5B6B8C">Use only where there is a reuse tip</text>
+    <rect x="702" y="494" width="228" height="56" rx="14" fill="#FFFFFF" stroke="#F59E0B" stroke-width="2.2"/>
+    <rect x="716" y="502" width="50" height="22" rx="11" fill="#FFF0CC" stroke="#F59E0B" stroke-width="1.5"/>
+    <text x="741.0" y="517.5" text-anchor="middle" font-size="12.5" font-weight="900" fill="#9A5B00">Toss</text>
+    <text x="774" y="518" font-size="12.5" font-weight="900" fill="#12203F">only</text>
+    <text x="716" y="540" font-size="11.5" font-weight="700" fill="#5B6B8C">Object otherwise</text>
+  </g>
+</svg>

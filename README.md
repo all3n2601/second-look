@@ -1,8 +1,29 @@
-# Second Look
+<h1 align="center">
+  <img src="docs/assets/hero.svg" width="100%" alt="Second Look. Use it. Give it. Toss it right. App icon, wordmark and three tier pills: Use it (green), Give it (blue), Toss it right (amber).">
+</h1>
 
-Point the camera at something you are about to throw out. Second Look tells you
-what to do with it, using the waste hierarchy: **Use it, Give it, or Toss it
-right.** One scan, one answer.
+<p align="center">
+  <img src="https://img.shields.io/badge/Flutter-3.47%2B-02569B?logo=flutter&logoColor=white" alt="Flutter 3.47 or newer">
+  <img src="https://img.shields.io/badge/Dart-%5E3.13-0175C2?logo=dart&logoColor=white" alt="Dart ^3.13">
+  <img src="https://img.shields.io/badge/Supabase-Edge%20Functions%20%2B%20Postgres-3ECF8E?logo=supabase&logoColor=white" alt="Supabase backend">
+  <img src="https://img.shields.io/badge/platform-iOS%20%7C%20Android-3B6BFF" alt="Platform: iOS and Android">
+  <img src="https://img.shields.io/badge/tests-633%20passing-16A36B" alt="633 Flutter tests passing">
+</p>
+
+<p align="center">
+  <b>Point the camera at something you are about to throw out. One scan, one answer: Use it, Give it, or Toss it right.</b><br>
+  <a href="https://youtube.com/shorts/snz3Xa7ciEE">Watch the demo on YouTube</a>
+  &nbsp;|&nbsp; <a href="#screenshots">Screenshots</a>
+  &nbsp;|&nbsp; <a href="#the-loop">How it works</a>
+  &nbsp;|&nbsp; <a href="#privacy-model">Privacy</a>
+</p>
+
+<p align="center">
+  <img src="docs/assets/phones.png" width="860" alt="Three Second Look screens: the live scan viewfinder with the shutter, the hazardous result 'Don't put it in the bin', and the My impact ring.">
+</p>
+
+Second Look tells you what to do with it, using the waste hierarchy: **Use it,
+Give it, or Toss it right.** One scan, one answer.
 
 Built solo for Arbiter Hacks V1, Theme Track: Rethinking Waste. A Flutter app
 (iOS first, Android configured but not the focus) with a small Supabase backend.
@@ -10,7 +31,7 @@ Guest mode by default, optional email account, no ads, no dark mode.
 
 ## Contents
 
-[Demo video](#demo-video) | [The loop](#the-loop) | [Architecture](#architecture) |
+[Demo video](#demo-video) | [Screenshots](#screenshots) | [The loop](#the-loop) | [Architecture](#architecture) |
 [Pebble design system](#pebble-design-system) | [Settings](#settings) |
 [Privacy model](#privacy-model) | [Project structure](#project-structure) |
 [Setup](#setup) | [Supabase](#supabase-setup) | [Testing](#testing) |
@@ -33,7 +54,33 @@ More recordings, how they were made and the re-record scripts are in
 [`docs/trailer/`](docs/trailer/). The shot-by-shot script is
 [`docs/demo-script.md`](docs/demo-script.md).
 
+## Screenshots
+
+<table>
+  <tr>
+    <td align="center" valign="top"><img src="docs/assets/screens/01-login.png" width="180" alt="Login screen with Sign in, Create account and Continue as guest"><br><sub><b>Guest or account</b><br>Continue as guest, or sign in</sub></td>
+    <td align="center" valign="top"><img src="docs/assets/screens/02-scan-live.png" width="180" alt="Scan screen with a viewfinder showing strawberries and the shutter button"><br><sub><b>Scan</b><br>Viewfinder and shutter, recent scans</sub></td>
+    <td align="center" valign="top"><img src="docs/assets/screens/03-result-hazard.png" width="180" alt="Result screen for lithium batteries: Don't put it in the bin"><br><sub><b>Result</b><br>Hazardous: Toss only</sub></td>
+    <td align="center" valign="top"><img src="docs/assets/screens/04-toss-map.png" width="180" alt="Toss screen with a map of battery drop-off locations and the nearest drop-off"><br><sub><b>Toss</b><br>Map and nearest drop-off</sub></td>
+  </tr>
+  <tr>
+    <td align="center" valign="top"><img src="docs/assets/screens/05-use-recipes.png" width="180" alt="Use screen for strawberries showing 5 days left and a Strawberry Jam recipe"><br><sub><b>Use</b><br>Days left and short recipes</sub></td>
+    <td align="center" valign="top"><img src="docs/assets/screens/06-give.png" width="180" alt="Give screen listing two nearby LED bulb listings with Claim buttons"><br><sub><b>Give</b><br>Nearby listings (seeded demo data)</sub></td>
+    <td align="center" valign="top"><img src="docs/assets/screens/07-impact.png" width="180" alt="My impact screen: a ring split by tier, Used, Given and Tossed right counts, weight and CO2 estimate"><br><sub><b>My impact</b><br>Ring by tier, kg and CO2 estimate</sub></td>
+    <td align="center" valign="top"><img src="docs/assets/screens/08-settings.png" width="180" alt="Settings screen with search radius, units, text size and reduce motion"><br><sub><b>Settings</b><br>Radius, units, text size, motion</sub></td>
+  </tr>
+</table>
+
+These are frames from the iOS simulator recordings in [`docs/demo/`](docs/demo/)
+(local Supabase backend, real model; impact numbers and listings are demo data).
+The simulator has no camera, so the Scan frame shows a test photograph in the
+viewfinder. The Android video above uses an emulator camera pointed at real photographs.
+
 ## The loop
+
+<p align="center">
+  <img src="docs/assets/loop.svg" width="880" alt="The loop: 1 Scan, 2 Decide, 3 Act (Use, Give or Toss), 4 Log.">
+</p>
 
 1. **Scan.** The camera photographs the item (`camera` package, high resolution
    preset). The photo is downscaled to 1024 px (JPEG quality 80), all EXIF
@@ -53,6 +100,10 @@ More recordings, how they were made and the re-record scripts are in
    | Object, reusable and in good or fair condition | Use (only where the category has a reuse tip), Give (list it for a neighbor), Toss |
    | Object otherwise | Toss only |
    | Confidence under 0.6, kind unknown, or id not in the rules | The manual category picker. The app never guesses silently. |
+
+   <p align="center">
+     <img src="docs/assets/decision.svg" width="760" alt="Decision tree: low confidence or unknown goes to the manual picker; hazardous offers Toss only; food past its date offers Toss only; food with 0 or unknown days left offers Use and Toss; food with 1 or more days left offers Use, Give and Toss; a reusable object in good or fair condition offers Use (where there is a reuse tip), Give and Toss; any other object offers Toss only.">
+   </p>
 
    The Result screen shows the winning option as one big colored card with a single
    button ("See how", "Give it away" or "See drop-offs"), and the other options as
@@ -89,6 +140,13 @@ My impact) opens Settings.
 
 ## Architecture
 
+<p align="center">
+  <img src="docs/assets/architecture.svg" width="900" alt="Architecture: the Flutter app (Scan, Decision engine, Settings, Impact log, local sqflite and shared_preferences) inside a dashed privacy boundary, calling Supabase (Edge Functions identify and recipes, Postgres listings, claims and diversions, Storage listing-photos, optional Auth), a model router behind the Edge Functions, and the public OpenStreetMap Overpass API.">
+</p>
+
+<details>
+<summary>Text version of the diagram</summary>
+
 ```
 Flutter app
   Scan screen ──(1024 px JPEG, no EXIF)──▶ Supabase Edge Function `identify` ──▶ vision model
@@ -110,6 +168,8 @@ Flutter app
   Local-first impact log (sqflite, lib/data/diversion_repo.dart)
        └─ best-effort mirror to the Supabase `diversions` table
 ```
+
+</details>
 
 - **Decision engine.** `lib/core/decision_engine.dart`: no I/O, unit-tested. It is
   the only place that decides which of Use, Give and Toss to offer and in what
@@ -210,6 +270,10 @@ About: "About Second Look" (sheet with version) and "Open-source licences".
 
 ## Privacy model
 
+<p align="center">
+  <img src="docs/assets/privacy.svg" width="900" alt="What leaves your phone: the scan cache, impact log, recent scans, settings and exact position stay on the phone; seven kinds of data are sent to Supabase or the Overpass API only when you use the matching feature.">
+</p>
+
 - **Guest first.** Accounts are optional; contacts and advertising are never used. A random UUID
   device id is stored in `shared_preferences` and is what listings and claims use. If you create
   an account, your email and password go only to Supabase Auth (the app stores no password and
@@ -305,7 +369,7 @@ Accuracy evaluation (photograph about 60 items, run the real function, write
 
 ```sh
 flutter analyze
-flutter test                      # 572 tests: engine, rules, repos, settings, screens, widgets, eval harness
+flutter test                      # 633 tests: engine, rules, repos, settings, screens, widgets, eval harness
 deno test supabase/functions/     # 46 tests: handlers, validators, JSON extraction, LLM client; no network or keys
 ```
 

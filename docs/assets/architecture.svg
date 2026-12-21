@@ -1,0 +1,102 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="660" viewBox="0 0 1100 660" role="img" aria-labelledby="t d">
+  <title id="t">Second Look architecture</title>
+  <desc id="d">The Flutter app (Scan, Decision engine, Settings, Impact log) sits inside a dashed privacy boundary and keeps sqflite and shared_preferences on the phone. It calls Supabase (Edge Functions identify and recipes, Postgres listings, claims and diversions, Storage listing-photos, optional Auth). The identify and recipes functions call a model router. Location rounded to about 100 m goes to the public OpenStreetMap Overpass API.</desc>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M1 1L9 5L1 9" fill="none" stroke="#5B6B8C" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></marker>
+    <clipPath id="c"><rect width="1100" height="660" rx="24"/></clipPath>
+  </defs>
+  <g clip-path="url(#c)" font-family="Nunito, 'Segoe UI', system-ui, sans-serif">
+    <rect width="1100" height="660" fill="#EEF3FF"/>
+    <rect x="24" y="50" width="376" height="550" rx="26" fill="#F8FAFF" stroke="#2A4FD0" stroke-width="2.5" stroke-dasharray="9 7"/>
+    <rect x="44" y="35" width="250" height="28" rx="14" fill="#12203F"/>
+    <text x="169" y="54" font-size="12" font-weight="900" fill="#FFFFFF" text-anchor="middle">PRIVACY BOUNDARY: THE PHONE</text>
+    <text x="44" y="92" font-size="17" font-weight="900" fill="#12203F" text-anchor="start">Flutter app</text>
+    <rect x="44" y="106" width="164" height="72" rx="16" fill="#FFFFFF" stroke="#DDE6FB" stroke-width="2"/>
+    <text x="58" y="132" font-size="15" font-weight="900" fill="#12203F" text-anchor="start">Scan</text>
+    <text x="58" y="152" font-size="12" font-weight="700" fill="#5B6B8C" text-anchor="start">camera, 8 s timeout</text>
+    <text x="58" y="168" font-size="12" font-weight="700" fill="#5B6B8C" text-anchor="start">or pick from a list</text>
+    <rect x="216" y="106" width="164" height="72" rx="16" fill="#FFFFFF" stroke="#DDE6FB" stroke-width="2"/>
+    <text x="230" y="132" font-size="15" font-weight="900" fill="#12203F" text-anchor="start">Decision engine</text>
+    <text x="230" y="152" font-size="12" font-weight="700" fill="#5B6B8C" text-anchor="start">pure Dart, no I/O</text>
+    <text x="230" y="168" font-size="12" font-weight="700" fill="#5B6B8C" text-anchor="start">0.6 confidence cutoff</text>
+    <rect x="44" y="190" width="164" height="72" rx="16" fill="#FFFFFF" stroke="#DDE6FB" stroke-width="2"/>
+    <text x="58" y="216" font-size="15" font-weight="900" fill="#12203F" text-anchor="start">Settings</text>
+    <text x="58" y="236" font-size="12" font-weight="700" fill="#5B6B8C" text-anchor="start">shared_preferences</text>
+    <text x="58" y="252" font-size="12" font-weight="700" fill="#5B6B8C" text-anchor="start">applied immediately</text>
+    <rect x="216" y="190" width="164" height="72" rx="16" fill="#FFFFFF" stroke="#DDE6FB" stroke-width="2"/>
+    <text x="230" y="216" font-size="15" font-weight="900" fill="#12203F" text-anchor="start">Impact log</text>
+    <text x="230" y="236" font-size="12" font-weight="700" fill="#5B6B8C" text-anchor="start">local-first</text>
+    <text x="230" y="252" font-size="12" font-weight="700" fill="#5B6B8C" text-anchor="start">cloud mirror, best effort</text>
+    <rect x="44" y="276" width="336" height="72" rx="16" fill="#E3EAFF" stroke="#B9C6E8" stroke-width="2"/>
+    <text x="58" y="302" font-size="15" font-weight="900" fill="#2A4FD0" text-anchor="start">Stored on the phone only</text>
+    <text x="58" y="322" font-size="12" font-weight="700" fill="#12203F" text-anchor="start">sqflite: scan cache, impact log</text>
+    <text x="58" y="338" font-size="12" font-weight="700" fill="#12203F" text-anchor="start">shared_preferences: settings, device id</text>
+    <rect x="44" y="364" width="336" height="222" rx="16" fill="#DDF6EA" stroke="#16A36B" stroke-width="2"/>
+    <text x="58" y="392" font-size="15" font-weight="900" fill="#0C7A50" text-anchor="start">Before anything leaves the phone</text>
+    <circle cx="70" cy="423" r="11" fill="#16A36B"/>
+    <path d="M64.5 423L68.5 427L76 418" fill="none" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="92" y="428" font-size="13.5" font-weight="800" fill="#12203F" text-anchor="start">Photo downscaled to 1024 px (JPEG)</text>
+    <circle cx="70" cy="463" r="11" fill="#16A36B"/>
+    <path d="M64.5 463L68.5 467L76 458" fill="none" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="92" y="468" font-size="13.5" font-weight="800" fill="#12203F" text-anchor="start">EXIF stripped, including GPS</text>
+    <circle cx="70" cy="503" r="11" fill="#16A36B"/>
+    <path d="M64.5 503L68.5 507L76 498" fill="none" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="92" y="508" font-size="13.5" font-weight="800" fill="#12203F" text-anchor="start">Location rounded to about 100 m</text>
+    <text x="58" y="552" font-size="12" font-weight="700" fill="#0C7A50" text-anchor="start">Identify items with AI off: no photo or item name</text>
+    <text x="58" y="568" font-size="12" font-weight="700" fill="#0C7A50" text-anchor="start">is sent. Use my location off: GPS is never read.</text>
+    <rect x="520" y="50" width="280" height="550" rx="26" fill="#FFFFFF" stroke="#16A36B" stroke-width="2.5"/>
+    <rect x="540" y="35" width="104" height="28" rx="14" fill="#16A36B"/>
+    <text x="592" y="54" font-size="12" font-weight="900" fill="#FFFFFF" text-anchor="middle">SUPABASE</text>
+    <rect x="536" y="82" width="248" height="112" rx="16" fill="#F3F7FF" stroke="#B9C6E8" stroke-width="2"/>
+    <text x="550" y="108" font-size="15" font-weight="900" fill="#12203F" text-anchor="start">Edge Functions</text>
+    <text x="550" y="128" font-size="12" font-weight="700" fill="#5B6B8C" text-anchor="start">validate everything the model returns</text>
+    <rect x="550" y="148" width="79" height="22" rx="11" fill="#DDF6EA" stroke="#16A36B" stroke-width="1.5"/>
+    <text x="589.5" y="163.5" font-size="12" font-weight="800" fill="#0C7A50" text-anchor="middle">identify</text>
+    <rect x="637" y="148" width="71" height="22" rx="11" fill="#DDF6EA" stroke="#16A36B" stroke-width="1.5"/>
+    <text x="672.5" y="163.5" font-size="12" font-weight="800" fill="#0C7A50" text-anchor="middle">recipes</text>
+    <rect x="536" y="212" width="248" height="140" rx="16" fill="#F3F7FF" stroke="#B9C6E8" stroke-width="2"/>
+    <text x="550" y="238" font-size="15" font-weight="900" fill="#12203F" text-anchor="start">Postgres + PostGIS</text>
+    <text x="550" y="258" font-size="12" font-weight="700" fill="#5B6B8C" text-anchor="start">RLS on; RPC: nearby_listings,</text>
+    <text x="550" y="274" font-size="12" font-weight="700" fill="#5B6B8C" text-anchor="start">claim_listing</text>
+    <rect x="550" y="318" width="79" height="22" rx="11" fill="#E3EAFF" stroke="#3B6BFF" stroke-width="1.5"/>
+    <text x="589.5" y="333.5" font-size="12" font-weight="800" fill="#2A4FD0" text-anchor="middle">listings</text>
+    <rect x="637" y="318" width="64" height="22" rx="11" fill="#E3EAFF" stroke="#3B6BFF" stroke-width="1.5"/>
+    <text x="669.0" y="333.5" font-size="12" font-weight="800" fill="#2A4FD0" text-anchor="middle">claims</text>
+    <rect x="709" y="318" width="94" height="22" rx="11" fill="#E3EAFF" stroke="#3B6BFF" stroke-width="1.5"/>
+    <text x="756.0" y="333.5" font-size="12" font-weight="800" fill="#2A4FD0" text-anchor="middle">diversions</text>
+    <rect x="536" y="370" width="248" height="86" rx="16" fill="#F3F7FF" stroke="#B9C6E8" stroke-width="2"/>
+    <text x="550" y="396" font-size="15" font-weight="900" fill="#12203F" text-anchor="start">Storage</text>
+    <text x="550" y="416" font-size="12" font-weight="700" fill="#5B6B8C" text-anchor="start">public bucket, insert-only, 2 MB</text>
+    <rect x="550" y="424" width="123" height="22" rx="11" fill="#FFF0CC" stroke="#F59E0B" stroke-width="1.5"/>
+    <text x="611.5" y="439.5" font-size="12" font-weight="800" fill="#9A5B00" text-anchor="middle">listing-photos</text>
+    <rect x="536" y="474" width="248" height="102" rx="16" fill="#F3F7FF" stroke="#B9C6E8" stroke-width="2"/>
+    <text x="550" y="500" font-size="15" font-weight="900" fill="#12203F" text-anchor="start">Auth (optional)</text>
+    <text x="550" y="520" font-size="12" font-weight="700" fill="#5B6B8C" text-anchor="start">email + password; guest by default</text>
+    <text x="550" y="536" font-size="12" font-weight="700" fill="#5B6B8C" text-anchor="start">claims still use the device id</text>
+    <rect x="850" y="82" width="226" height="112" rx="16" fill="#FFFFFF" stroke="#B9C6E8" stroke-width="2"/>
+    <text x="864" y="108" font-size="15" font-weight="900" fill="#12203F" text-anchor="start">Model router</text>
+    <text x="864" y="128" font-size="12" font-weight="700" fill="#5B6B8C" text-anchor="start">OpenAI-compatible (9router)</text>
+    <text x="864" y="144" font-size="12" font-weight="700" fill="#5B6B8C" text-anchor="start">key stays server-side</text>
+    <rect x="850" y="452" width="226" height="108" rx="16" fill="#FFFFFF" stroke="#B9C6E8" stroke-width="2"/>
+    <text x="864" y="478" font-size="15" font-weight="900" fill="#12203F" text-anchor="start">OpenStreetMap Overpass</text>
+    <text x="864" y="498" font-size="12" font-weight="700" fill="#5B6B8C" text-anchor="start">public API, third party</text>
+    <text x="864" y="514" font-size="12" font-weight="700" fill="#5B6B8C" text-anchor="start">bundled seed is the fallback</text>
+    <g fill="none" stroke="#5B6B8C" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#a)">
+      <path d="M400 128H534"/>
+      <path d="M400 168H534"/>
+      <path d="M400 300H534"/>
+      <path d="M400 414H534"/>
+      <path d="M400 524H534"/>
+      <path d="M784 170H848"/>
+      <path d="M400 580H430V634H963V562"/>
+    </g>
+    <text x="468" y="120" font-size="11.5" font-weight="800" fill="#12203F" text-anchor="middle">photo</text>
+    <text x="468" y="160" font-size="11.5" font-weight="800" fill="#12203F" text-anchor="middle">item, days left</text>
+    <text x="468" y="278" font-size="11.5" font-weight="800" fill="#12203F" text-anchor="middle">listings,</text>
+    <text x="468" y="291" font-size="11.5" font-weight="800" fill="#12203F" text-anchor="middle">claims, diversions</text>
+    <text x="468" y="406" font-size="11.5" font-weight="800" fill="#12203F" text-anchor="middle">listing photo</text>
+    <text x="468" y="516" font-size="11.5" font-weight="800" fill="#12203F" text-anchor="middle">sign-in</text>
+    <text x="816" y="162" font-size="11.5" font-weight="800" fill="#12203F" text-anchor="middle">model call</text>
+    <text x="700" y="626" font-size="11.5" font-weight="800" fill="#12203F" text-anchor="middle">location rounded to about 100 m</text>
+  </g>
+</svg>

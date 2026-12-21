@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="290" viewBox="0 0 880 290" role="img" aria-labelledby="t d">
+  <title id="t">The Second Look loop</title>
+  <desc id="d">Scan, then Decide, then Act (Use, Give or Toss), then Log.</desc>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M1 1L9 5L1 9" fill="none" stroke="#5B6B8C" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></marker>
+    <clipPath id="c"><rect width="880" height="290" rx="24"/></clipPath>
+  </defs>
+  <g clip-path="url(#c)" font-family="Nunito, 'Segoe UI', system-ui, sans-serif">
+    <rect width="880" height="290" fill="#EEF3FF"/>
+    <g fill="#FFFFFF" stroke="#DDE6FB" stroke-width="2">
+      <rect x="30" y="30" width="170" height="230" rx="22"/>
+      <rect x="247" y="30" width="170" height="230" rx="22"/>
+      <rect x="464" y="30" width="170" height="230" rx="22"/>
+      <rect x="681" y="30" width="170" height="230" rx="22"/>
+    </g>
+    <g fill="none" stroke="#5B6B8C" stroke-width="2.5" stroke-linecap="round" marker-end="url(#a)">
+      <path d="M206 145H238"/><path d="M423 145H455"/><path d="M640 145H672"/>
+    </g>
+
+    <!-- 1 Scan -->
+    <circle cx="115" cy="76" r="26" fill="#E3EAFF"/>
+    <rect x="98" y="64" width="34" height="25" rx="7" fill="#2A4FD0"/>
+    <circle cx="115" cy="77" r="7.5" fill="#FFFFFF"/><circle cx="115" cy="77" r="3.5" fill="#2A4FD0"/>
+    <text x="115" y="130" text-anchor="middle" font-size="22" font-weight="900" fill="#12203F">1  Scan</text>
+    <g font-size="13.5" font-weight="600" fill="#5B6B8C" text-anchor="middle">
+      <text x="115" y="158">Photo of the item,</text>
+      <text x="115" y="177">1024 px, EXIF stripped,</text>
+      <text x="115" y="196">one category id back</text>
+      <text x="115" y="226">or pick from a list</text>
+    </g>
+
+    <!-- 2 Decide -->
+    <circle cx="332" cy="76" r="26" fill="#E3EAFF"/>
+    <g stroke="#2A4FD0" stroke-width="3" fill="none" stroke-linecap="round"><path d="M332 90V80M332 80L320 66M332 80L344 66"/></g>
+    <circle cx="332" cy="90" r="4.5" fill="#2A4FD0"/><circle cx="319" cy="65" r="4.5" fill="#2A4FD0"/><circle cx="345" cy="65" r="4.5" fill="#2A4FD0"/>
+    <text x="332" y="130" text-anchor="middle" font-size="22" font-weight="900" fill="#12203F">2  Decide</text>
+    <g font-size="13.5" font-weight="600" fill="#5B6B8C" text-anchor="middle">
+      <text x="332" y="158">Pure Dart decision</text>
+      <text x="332" y="177">engine ranks the</text>
+      <text x="332" y="196">actions from a curated</text>
+      <text x="332" y="215">rules table</text>
+    </g>
+
+    <!-- 3 Act -->
+    <circle cx="549" cy="76" r="26" fill="#E3EAFF"/>
+    <g stroke="#2A4FD0" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M538 77H558M551 69L559 77L551 85"/></g>
+    <text x="549" y="130" text-anchor="middle" font-size="22" font-weight="900" fill="#12203F">3  Act</text>
+    <g font-size="14" font-weight="800" text-anchor="middle">
+      <rect x="476" y="143" width="146" height="28" rx="14" fill="#DDF6EA" stroke="#16A36B" stroke-width="1.5"/><text x="549" y="162" fill="#0C7A50">Use: recipe or tip</text>
+      <rect x="476" y="177" width="146" height="28" rx="14" fill="#E3EAFF" stroke="#3B6BFF" stroke-width="1.5"/><text x="549" y="196" fill="#2A4FD0">Give: list or claim</text>
+      <rect x="476" y="211" width="146" height="28" rx="14" fill="#FFF0CC" stroke="#F59E0B" stroke-width="1.5"/><text x="549" y="230" fill="#9A5B00">Toss: drop-offs</text>
+    </g>
+
+    <!-- 4 Log -->
+    <circle cx="766" cy="76" r="26" fill="#E3EAFF"/>
+    <g fill="none" stroke-width="7" transform="rotate(-90 766 76)">
+      <circle cx="766" cy="76" r="12" stroke="#16A36B" stroke-dasharray="25 75.4" pathLength="75.4"/>
+      <circle cx="766" cy="76" r="12" stroke="#3B6BFF" stroke-dasharray="25 75.4" stroke-dashoffset="-25" pathLength="75.4"/>
+      <circle cx="766" cy="76" r="12" stroke="#F59E0B" stroke-dasharray="25.4 75.4" stroke-dashoffset="-50" pathLength="75.4"/>
+    </g>
+    <text x="766" y="130" text-anchor="middle" font-size="22" font-weight="900" fill="#12203F">4  Log</text>
+    <g font-size="13.5" font-weight="600" fill="#5B6B8C" text-anchor="middle">
+      <text x="766" y="158">One tap saves the</text>
+      <text x="766" y="177">diversion on the phone</text>
+      <text x="766" y="196">and feeds</text>
+      <text x="766" y="215" fill="#12203F" font-weight="800">My impact</text>
+    </g>
+  </g>
+</svg>
